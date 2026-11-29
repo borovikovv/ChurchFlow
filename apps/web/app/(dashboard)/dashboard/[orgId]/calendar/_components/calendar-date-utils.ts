@@ -51,6 +51,7 @@ export function eventForm(event: CalendarEventItem): CalendarFormState {
       communionLead: servicePersonForm(event.serviceDetails?.communionLead ?? null),
       soundEngineer: servicePersonForm(event.serviceDetails?.soundEngineer ?? null),
       livestreamLead: servicePersonForm(event.serviceDetails?.livestreamLead ?? null),
+      slidesOperator: servicePersonForm(event.serviceDetails?.slidesOperator ?? null),
       biblePassage: event.serviceDetails?.biblePassage ?? '',
       songs: event.serviceDetails?.songs.join('\n') ?? '',
     },
@@ -66,6 +67,7 @@ export function emptyServiceDetails(): CalendarFormState['serviceDetails'] {
     communionLead: emptyServicePerson(),
     soundEngineer: emptyServicePerson(),
     livestreamLead: emptyServicePerson(),
+    slidesOperator: emptyServicePerson(),
     biblePassage: '',
     songs: '',
   };

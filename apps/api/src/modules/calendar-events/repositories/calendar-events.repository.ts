@@ -601,6 +601,7 @@ export class CalendarEventsRepository {
       { role: 'COMMUNION_LEAD' as const, person: serviceDetails.communionLead },
       { role: 'SOUND_ENGINEER' as const, person: serviceDetails.soundEngineer },
       { role: 'LIVESTREAM_LEAD' as const, person: serviceDetails.livestreamLead },
+      { role: 'SLIDES_OPERATOR' as const, person: serviceDetails.slidesOperator },
     ].filter(({ person }) => person);
     const membershipIds = roleInputs
       .map(({ person }) => person?.membershipId)
@@ -624,7 +625,7 @@ export class CalendarEventsRepository {
 
     return roleInputs.map(({ role, person }) => {
       const membership = person?.membershipId ? memberById.get(person.membershipId) : null;
-      const customName = person?.customName ?? null;
+      const customName = (person && 'customName' in person ? person.customName : null) ?? null;
       return {
         organizationId,
         role,
@@ -655,6 +656,7 @@ function serviceDetailMembershipIds(
     serviceDetails.communionLead?.membershipId,
     serviceDetails.soundEngineer?.membershipId,
     serviceDetails.livestreamLead?.membershipId,
+    serviceDetails.slidesOperator?.membershipId,
   ].filter((id): id is string => Boolean(id));
 }
 

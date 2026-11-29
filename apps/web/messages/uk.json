@@ -301,7 +301,8 @@
       "SERVICE_HOST": "Ведучий",
       "WORSHIP_LEAD": "Прославлення",
       "SOUND_ENGINEER": "Звукооператор",
-      "LIVESTREAM_LEAD": "Трансляція"
+      "LIVESTREAM_LEAD": "Трансляція",
+      "SLIDES_OPERATOR": "Слайди і ноутбук"
     }
   },
   "members": {
@@ -626,6 +627,7 @@
     "communionLead": "Ведучий причастя",
     "soundEngineer": "Звукооператор (звук і апаратура)",
     "livestreamLead": "Відповідальний за трансляцію",
+    "slidesOperator": "Відповідальний за слайди і ноутбук",
     "songs": "Пісні",
     "songsPlaceholder": "Одна пісня на рядок",
     "eventImage": "Зображення події",

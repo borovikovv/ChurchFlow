@@ -157,6 +157,7 @@ function serviceDetailsPayload(
       : undefined,
     soundEngineer: servicePersonPayload(serviceDetails.soundEngineer),
     livestreamLead: servicePersonPayload(serviceDetails.livestreamLead),
+    slidesOperator: serviceMemberPayload(serviceDetails.slidesOperator),
     biblePassage: serviceDetails.biblePassage || null,
     songs: serviceDetails.songs
       .split('\n')
@@ -170,6 +171,12 @@ function servicePersonPayload(person: CalendarFormState['serviceDetails']['preac
   const customName = person.customName.trim() || undefined;
   if (!membershipId && !customName) return undefined;
   return { membershipId, customName };
+}
+
+function serviceMemberPayload(person: CalendarFormState['serviceDetails']['preacher']) {
+  const membershipId = person.membershipId || undefined;
+  if (!membershipId) return undefined;
+  return { membershipId };
 }
 
 function validateServicePerson(

@@ -301,7 +301,8 @@
       "SERVICE_HOST": "Host",
       "WORSHIP_LEAD": "Worship",
       "SOUND_ENGINEER": "Sound",
-      "LIVESTREAM_LEAD": "Livestream"
+      "LIVESTREAM_LEAD": "Livestream",
+      "SLIDES_OPERATOR": "Slides & laptop"
     }
   },
   "members": {
@@ -626,6 +627,7 @@
     "communionLead": "Communion lead",
     "soundEngineer": "Sound & equipment",
     "livestreamLead": "Livestream",
+    "slidesOperator": "Slides & laptop",
     "songs": "Songs",
     "songsPlaceholder": "One song per line",
     "eventImage": "Event image",
