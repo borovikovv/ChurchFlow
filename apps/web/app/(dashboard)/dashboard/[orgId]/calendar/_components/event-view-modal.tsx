@@ -63,6 +63,7 @@ export function EventViewModal({
         { label: t('worshipLead'), person: service.worshipLead },
         { label: t('soundEngineer'), person: service.soundEngineer },
         { label: t('livestreamLead'), person: service.livestreamLead },
+        { label: t('slidesOperator'), person: service.slidesOperator },
       ]
     : [];
   const hasServiceDetails =

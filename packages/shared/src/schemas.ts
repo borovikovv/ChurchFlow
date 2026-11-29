@@ -461,6 +461,17 @@ const optionalCalendarServicePersonInputSchema = z
     return value;
   });
 
+/** A role only a member can fill: there is no guest name to type in. */
+const optionalCalendarServiceMemberInputSchema = z
+  .object({
+    membershipId: uuidSchema.optional(),
+  })
+  .strict()
+  .transform((value) => {
+    if (!value.membershipId) return undefined;
+    return value;
+  });
+
 const calendarServiceDetailsInputSchema = z
   .object({
     preacher: calendarServicePersonInputSchema.optional(),
@@ -470,6 +481,7 @@ const calendarServiceDetailsInputSchema = z
     communionLead: calendarServicePersonInputSchema.optional(),
     soundEngineer: optionalCalendarServicePersonInputSchema.optional(),
     livestreamLead: optionalCalendarServicePersonInputSchema.optional(),
+    slidesOperator: optionalCalendarServiceMemberInputSchema.optional(),
     biblePassage: nullableTrimmedString(180),
     songs: z.array(z.string().trim().min(1).max(180)).default([]),
   })
@@ -680,7 +692,7 @@ const serviceRoleGroupIdsSchema = z
     message: 'Each group may appear only once per role',
   });
 
-/** Replaces every role's groups at once, so the request always carries all six roles. */
+/** Replaces every role's groups at once, so the request always carries every role. */
 export const updateServiceRoleGroupsSchema = z.object({
   roles: z.object({
     PREACHER: serviceRoleGroupIdsSchema,
@@ -689,6 +701,7 @@ export const updateServiceRoleGroupsSchema = z.object({
     COMMUNION_LEAD: serviceRoleGroupIdsSchema,
     SOUND_ENGINEER: serviceRoleGroupIdsSchema,
     LIVESTREAM_LEAD: serviceRoleGroupIdsSchema,
+    SLIDES_OPERATOR: serviceRoleGroupIdsSchema,
   }) satisfies z.ZodType<Record<(typeof CALENDAR_SERVICE_ROLES)[number], string[]>>,
 });
 

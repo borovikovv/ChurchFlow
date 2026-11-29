@@ -371,6 +371,7 @@ test('changing one service role keeps the others', () => {
     communionLead: { membershipId: 'lead-1', customName: null, displayName: 'Petro' },
     soundEngineer: { membershipId: 'sound-1', customName: null, displayName: 'Oleh' },
     livestreamLead: null,
+    slidesOperator: { membershipId: 'slides-1', customName: null, displayName: 'Anna' },
     songs: ['Song A'],
   };
 
@@ -381,10 +382,32 @@ test('changing one service role keeps the others', () => {
     communionLead: { membershipId: 'lead-1' },
     soundEngineer: { membershipId: 'sound-1' },
     livestreamLead: undefined,
+    slidesOperator: { membershipId: 'slides-1' },
     hasCommunion: true,
     biblePassage: 'John 3',
     songs: ['Song A'],
   });
+});
+
+test('the slides and laptop role keeps members and drops guests', () => {
+  const current = {
+    hasCommunion: false,
+    biblePassage: null,
+    preacher: { membershipId: 'preacher-1', customName: null, displayName: 'Ivan' },
+    serviceHost: null,
+    worshipLead: null,
+    communionLead: null,
+    soundEngineer: null,
+    livestreamLead: null,
+    slidesOperator: { membershipId: null, customName: 'Old guest', displayName: 'Old guest' },
+    songs: [],
+  };
+
+  assert.equal(mergeServiceDetails(current, {}).slidesOperator, undefined);
+  assert.deepEqual(
+    mergeServiceDetails(current, { slidesOperator: { membershipId: 'slides-2' } }).slidesOperator,
+    { membershipId: 'slides-2' },
+  );
 });
 
 test('conversations are kept for 90 days of inactivity', () => {

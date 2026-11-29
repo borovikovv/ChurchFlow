@@ -1061,6 +1061,7 @@ function serviceDetailsSummary(
     communionLead: participants.get('COMMUNION_LEAD') ?? null,
     soundEngineer: participants.get('SOUND_ENGINEER') ?? null,
     livestreamLead: participants.get('LIVESTREAM_LEAD') ?? null,
+    slidesOperator: participants.get('SLIDES_OPERATOR') ?? null,
     songs: details.songs.map((song) => song.title),
   };
 }

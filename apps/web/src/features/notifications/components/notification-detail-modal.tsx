@@ -108,6 +108,7 @@ function CalendarEventNotificationDetail({
     WORSHIP_LEAD: t('serviceRoles.WORSHIP_LEAD'),
     SOUND_ENGINEER: t('serviceRoles.SOUND_ENGINEER'),
     LIVESTREAM_LEAD: t('serviceRoles.LIVESTREAM_LEAD'),
+    SLIDES_OPERATOR: t('serviceRoles.SLIDES_OPERATOR'),
   };
 
   return (

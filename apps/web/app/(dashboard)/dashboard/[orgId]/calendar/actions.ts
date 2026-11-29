@@ -193,6 +193,7 @@ export async function enrichCalendarImageUrls(
       event.serviceDetails?.communionLead,
       event.serviceDetails?.soundEngineer,
       event.serviceDetails?.livestreamLead,
+      event.serviceDetails?.slidesOperator,
     ].forEach((person) => {
       if (person?.photoAssetId) photoAssetIds.add(person.photoAssetId);
     });
@@ -230,6 +231,7 @@ export async function enrichCalendarImageUrls(
       event.serviceDetails?.communionLead,
       event.serviceDetails?.soundEngineer,
       event.serviceDetails?.livestreamLead,
+      event.serviceDetails?.slidesOperator,
     ].forEach((person) => {
       if (person?.photoAssetId && urls.has(person.photoAssetId)) {
         person.photoUrl = urls.get(person.photoAssetId) ?? null;

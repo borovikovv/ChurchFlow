@@ -79,6 +79,9 @@ const servicePersonSchema = z
     name: z.string().trim().min(1).max(160).optional().describe('A guest who is not a member.'),
   })
   .describe('A member by membershipId, or a guest by name.');
+const serviceMemberSchema = z
+  .object({ membershipId: z.string().uuid() })
+  .describe('A member by membershipId; this role takes no guests.');
 const serviceDetailsSchema = z.object({
   preacher: servicePersonSchema.optional(),
   worshipLead: servicePersonSchema.optional(),
@@ -86,6 +89,9 @@ const serviceDetailsSchema = z.object({
   communionLead: servicePersonSchema.optional(),
   soundEngineer: servicePersonSchema.optional().describe('Sound and equipment operator.'),
   livestreamLead: servicePersonSchema.optional().describe('Who runs the livestream.'),
+  slidesOperator: serviceMemberSchema
+    .optional()
+    .describe('Who runs the slides and the laptop. Members only.'),
   hasCommunion: z.boolean().optional(),
   biblePassage: z.string().trim().max(180).optional(),
   songs: z.array(z.string().trim().min(1).max(180)).max(30).optional(),
@@ -150,6 +156,12 @@ function personPayload(person: ServicePersonInput | undefined): ServicePersonPay
   return undefined;
 }
 
+function memberOnly(
+  person: ServicePersonPayload | undefined,
+): { membershipId: string } | undefined {
+  return person?.membershipId ? { membershipId: person.membershipId } : undefined;
+}
+
 function existingPersonPayload(
   person: CalendarServicePerson | null,
 ): ServicePersonPayload | undefined {
@@ -181,6 +193,7 @@ export function mergeServiceDetails(
     communionLead: pick(change.communionLead, current?.communionLead),
     soundEngineer: pick(change.soundEngineer, current?.soundEngineer),
     livestreamLead: pick(change.livestreamLead, current?.livestreamLead),
+    slidesOperator: memberOnly(pick(change.slidesOperator, current?.slidesOperator)),
     hasCommunion: change.hasCommunion ?? current?.hasCommunion ?? false,
     biblePassage: change.biblePassage ?? current?.biblePassage ?? null,
     songs: change.songs ?? current?.songs ?? [],
@@ -232,6 +245,7 @@ function eventForModel(event: CalendarEventItem, timeZone: string) {
           communionLead: personName(event.serviceDetails.communionLead),
           soundEngineer: personName(event.serviceDetails.soundEngineer),
           livestreamLead: personName(event.serviceDetails.livestreamLead),
+          slidesOperator: personName(event.serviceDetails.slidesOperator),
           hasCommunion: event.serviceDetails.hasCommunion,
           biblePassage: event.serviceDetails.biblePassage,
           songs: event.serviceDetails.songs,
@@ -495,6 +509,7 @@ type ReasonLabel =
   | 'communionLead'
   | 'soundEngineer'
   | 'livestreamLead'
+  | 'slidesOperator'
   | 'communion'
   | 'biblePassage'
   | 'songs'
@@ -515,6 +530,7 @@ const REASON_LABELS: Record<ReasonLabel, { en: string; uk: string }> = {
   communionLead: { en: 'Communion lead', uk: 'Причастя веде' },
   soundEngineer: { en: 'Sound', uk: 'Звукооператор' },
   livestreamLead: { en: 'Livestream', uk: 'Трансляція' },
+  slidesOperator: { en: 'Slides & laptop', uk: 'Слайди і ноутбук' },
   communion: { en: 'Communion', uk: 'Причастя' },
   biblePassage: { en: 'Bible passage', uk: 'Уривок' },
   songs: { en: 'Songs', uk: 'Пісні' },
@@ -556,6 +572,7 @@ export function calendarApprovalReasons(runner: AiToolRunner, names: AiNameResol
       ['communionLead', service.communionLead],
       ['soundEngineer', service.soundEngineer],
       ['livestreamLead', service.livestreamLead],
+      ['slidesOperator', service.slidesOperator],
     ];
     const lines = await Promise.all(
       roles.map(async ([label, person]) =>
