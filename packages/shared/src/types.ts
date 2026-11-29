@@ -277,6 +277,7 @@ export interface CalendarServiceDetails {
   communionLead: CalendarServicePerson | null;
   soundEngineer: CalendarServicePerson | null;
   livestreamLead: CalendarServicePerson | null;
+  slidesOperator: CalendarServicePerson | null;
   songs: string[];
 }
 

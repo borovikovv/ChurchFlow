@@ -40,7 +40,8 @@ export type CalendarServiceFormRole =
   | 'worshipLead'
   | 'communionLead'
   | 'soundEngineer'
-  | 'livestreamLead';
+  | 'livestreamLead'
+  | 'slidesOperator';
 
 export interface CalendarServiceFormDetails {
   preacher: CalendarServiceFormPerson;
@@ -50,6 +51,7 @@ export interface CalendarServiceFormDetails {
   communionLead: CalendarServiceFormPerson;
   soundEngineer: CalendarServiceFormPerson;
   livestreamLead: CalendarServiceFormPerson;
+  slidesOperator: CalendarServiceFormPerson;
   biblePassage: string;
   songs: string;
 }

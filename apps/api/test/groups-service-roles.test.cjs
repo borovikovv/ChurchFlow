@@ -18,6 +18,7 @@ function noRoles(overrides = {}) {
     COMMUNION_LEAD: [],
     SOUND_ENGINEER: [],
     LIVESTREAM_LEAD: [],
+    SLIDES_OPERATOR: [],
     ...overrides,
   };
 }

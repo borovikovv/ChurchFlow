@@ -447,6 +447,19 @@ export function EventModal({
               setValue={setValue}
               clearErrors={clearErrors}
             />
+            <ServiceRoleField
+              allowGuest={false}
+              disabled={readonly}
+              error={errors.serviceDetails?.slidesOperator?.message}
+              label={t('slidesOperator')}
+              members={members}
+              serviceRoleGroups={serviceRoleGroups}
+              role="slidesOperator"
+              values={values.serviceDetails.slidesOperator}
+              register={register}
+              setValue={setValue}
+              clearErrors={clearErrors}
+            />
             <div className="sm:col-span-2">
               <FormTextarea
                 disabled={readonly}
@@ -490,6 +503,7 @@ export function EventModal({
 }
 
 function ServiceRoleField({
+  allowGuest = true,
   disabled,
   error,
   label,
@@ -501,6 +515,8 @@ function ServiceRoleField({
   setValue,
   clearErrors,
 }: {
+  /** False for a role only a member can fill: the guest name input is not shown. */
+  allowGuest?: boolean;
   disabled: boolean;
   error?: string | undefined;
   label: string;
@@ -564,22 +580,24 @@ function ServiceRoleField({
               </option>
             ))}
       </FormSelect>
-      <FormInput
-        disabled={disabled || Boolean(values.membershipId)}
-        label={t('guestLabel', { label })}
-        placeholder={values.membershipId ? t('clearMemberForGuest') : t('guestName')}
-        {...register(`${baseName}.customName`, {
-          onChange: (event) => {
-            if (event.currentTarget.value.trim()) {
-              setValue(`${baseName}.membershipId`, '', {
-                shouldDirty: true,
-                shouldValidate: true,
-              });
-            }
-            clearErrors(baseName);
-          },
-        })}
-      />
+      {allowGuest ? (
+        <FormInput
+          disabled={disabled || Boolean(values.membershipId)}
+          label={t('guestLabel', { label })}
+          placeholder={values.membershipId ? t('clearMemberForGuest') : t('guestName')}
+          {...register(`${baseName}.customName`, {
+            onChange: (event) => {
+              if (event.currentTarget.value.trim()) {
+                setValue(`${baseName}.membershipId`, '', {
+                  shouldDirty: true,
+                  shouldValidate: true,
+                });
+              }
+              clearErrors(baseName);
+            },
+          })}
+        />
+      ) : null}
     </div>
   );
 }

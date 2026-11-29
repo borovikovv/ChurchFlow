@@ -84,6 +84,7 @@ export const CALENDAR_SERVICE_ROLES = [
   'COMMUNION_LEAD',
   'SOUND_ENGINEER',
   'LIVESTREAM_LEAD',
+  'SLIDES_OPERATOR',
 ] as const;
 
 export const CALENDAR_SERVICE_ROLE = {
@@ -93,6 +94,7 @@ export const CALENDAR_SERVICE_ROLE = {
   communionLead: 'COMMUNION_LEAD',
   soundEngineer: 'SOUND_ENGINEER',
   livestreamLead: 'LIVESTREAM_LEAD',
+  slidesOperator: 'SLIDES_OPERATOR',
 } as const;
 
 export const CALENDAR_SERVICE_ROLE_LABELS = {
@@ -102,6 +104,7 @@ export const CALENDAR_SERVICE_ROLE_LABELS = {
   COMMUNION_LEAD: 'Communion',
   SOUND_ENGINEER: 'Sound',
   LIVESTREAM_LEAD: 'Livestream',
+  SLIDES_OPERATOR: 'Slides & laptop',
 } as const satisfies Record<(typeof CALENDAR_SERVICE_ROLES)[number], string>;
 
 export const CALENDAR_SERVICE_ROLE_LABELS_BY_LOCALE = {
@@ -113,6 +116,7 @@ export const CALENDAR_SERVICE_ROLE_LABELS_BY_LOCALE = {
     COMMUNION_LEAD: 'Причастя',
     SOUND_ENGINEER: 'Звукооператор',
     LIVESTREAM_LEAD: 'Трансляція',
+    SLIDES_OPERATOR: 'Слайди і ноутбук',
   },
 } as const satisfies Record<
   (typeof APP_LOCALES)[number],
@@ -319,7 +323,7 @@ export const ORGANIZATION_GROUP_ICON_SERVICE_ROLES: Partial<
   worship: ['WORSHIP_LEAD'],
   deacons: ['COMMUNION_LEAD'],
   sound: ['SOUND_ENGINEER'],
-  media: ['LIVESTREAM_LEAD'],
+  media: ['LIVESTREAM_LEAD', 'SLIDES_OPERATOR'],
 };
 
 /**
@@ -336,6 +340,7 @@ export const CALENDAR_SERVICE_ROLE_FALLBACK_GROUP_ICONS: Record<
   COMMUNION_LEAD: ['deacons', 'leadership'],
   SOUND_ENGINEER: ['sound', 'media'],
   LIVESTREAM_LEAD: ['media', 'sound'],
+  SLIDES_OPERATOR: ['media', 'sound'],
 };
 
 export const SERVICE_ROLE_GROUPS_MAX_PER_ROLE = 10;

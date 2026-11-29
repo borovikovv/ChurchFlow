@@ -80,6 +80,7 @@ const PLANNING_ROLES: Record<
       | 'communionLead'
       | 'soundEngineer'
       | 'livestreamLead'
+      | 'slidesOperator'
     >;
     noteTag: string;
     noteTerms: readonly string[];
@@ -115,6 +116,11 @@ const PLANNING_ROLES: Record<
     detailsKey: 'livestreamLead',
     noteTag: 'livestream',
     noteTerms: ['livestream', 'stream', 'трансляц'],
+  },
+  SLIDES_OPERATOR: {
+    detailsKey: 'slidesOperator',
+    noteTag: 'slides',
+    noteTerms: ['slide', 'слайд', 'ноутбук', 'laptop', 'презентац'],
   },
 };
 
@@ -348,7 +354,7 @@ export function knowledgeTools(
         ),
     }),
     getPlanningContext: tool({
-      description: `Everything needed to plan who serves in a service role over a period, e.g. "make a preaching schedule for November" or "склади графік проповідників на листопад": the people in the ministry group, the services in the period and who is already assigned, the assignments of the previous 8 weeks for a fair rotation, the important dates in the period and the church's notes on this ministry (its rules, rotations and preferences). Call it before proposing a rota or saying who should serve; the user does not have to mention the knowledge base. role: PREACHER, WORSHIP_LEAD, COMMUNION_LEAD, SERVICE_HOST (the host), SOUND_ENGINEER (sound and equipment), LIVESTREAM_LEAD (livestream); the candidates come from the groups the church linked to the role. Pass groupId from listGroups to take the candidates from another group. Local dates, at most ${String(PLANNING_RANGE_MAX_DAYS)} days. It only reads; changes to services go through updateCalendarEvent.`,
+      description: `Everything needed to plan who serves in a service role over a period, e.g. "make a preaching schedule for November" or "склади графік проповідників на листопад": the people in the ministry group, the services in the period and who is already assigned, the assignments of the previous 8 weeks for a fair rotation, the important dates in the period and the church's notes on this ministry (its rules, rotations and preferences). Call it before proposing a rota or saying who should serve; the user does not have to mention the knowledge base. role: PREACHER, WORSHIP_LEAD, COMMUNION_LEAD, SERVICE_HOST (the host), SOUND_ENGINEER (sound and equipment), LIVESTREAM_LEAD (livestream), SLIDES_OPERATOR (slides and laptop, members only); the candidates come from the groups the church linked to the role. Pass groupId from listGroups to take the candidates from another group. Local dates, at most ${String(PLANNING_RANGE_MAX_DAYS)} days. It only reads; changes to services go through updateCalendarEvent.`,
       inputSchema: z.object({
         role: z.enum(CALENDAR_SERVICE_ROLES),
         from: dateSchema,
