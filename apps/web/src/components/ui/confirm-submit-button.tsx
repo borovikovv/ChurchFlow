@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { useFormStatus } from 'react-dom';
 import { Button, type ButtonVariant } from '@/components/ui/button';
 
@@ -36,6 +36,14 @@ export function ConfirmSubmitButton({
   const titleId = useId();
   const descriptionId = useId();
   const { pending } = useFormStatus();
+  const wasPending = useRef(false);
+
+  // Close the confirmation once the submission it started has finished. The result itself is
+  // reported by the form (toast, refresh), and the row this dialog lives in may stay mounted.
+  useEffect(() => {
+    if (wasPending.current && !pending) dialogRef.current?.close();
+    wasPending.current = pending;
+  }, [pending]);
 
   return (
     <>
