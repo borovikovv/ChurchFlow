@@ -32,6 +32,14 @@ export function normalizeInternalRedirect(
     return undefined;
   }
 
+  // The origin check above runs before the path is collapsed. `/x/..//evil.com` resolves on the
+  // app's own origin, yet its path comes out as `//evil.com`, which every later `new URL(path,
+  // app)` and browser reads as a different host. A path that starts with two slashes is never
+  // one of ours.
+  if (redirectUrl.pathname.startsWith('//')) {
+    return undefined;
+  }
+
   return `${redirectUrl.pathname}${redirectUrl.search}${redirectUrl.hash}`;
 }
 

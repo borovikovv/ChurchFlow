@@ -1,10 +1,13 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { type ApiResult } from '@churchflow/shared';
 import { serverEnv } from '@/env/server';
 
 type ApiError = Extract<ApiResult<unknown>, { ok: false }>['error'];
 
 export const UNAUTHENTICATED_ERROR_CODE = 'UNAUTHENTICATED';
+
+/** Set by Cloudflare to the visitor's own address; see `apps/api/src/common/auth/client-ip.ts`. */
+export const CLIENT_IP_HEADER = 'cf-connecting-ip';
 
 async function readJsonBody<T>(response: Response): Promise<T | undefined> {
   const text = await response.text();
@@ -22,12 +25,13 @@ export async function apiFetch<T>(
 ): Promise<ApiResult<T>> {
   const cookieStore = await cookies();
   const cookieHeader = cookieStore.toString();
+  const clientIp = (await headers()).get(CLIENT_IP_HEADER);
   const baseUrl =
     init.useInternalUrl === false ? serverEnv.NEXT_PUBLIC_API_URL : serverEnv.API_INTERNAL_URL;
   let response: Response;
 
   try {
-    response = await sendApiRequest(baseUrl, path, init, cookieHeader);
+    response = await sendApiRequest(baseUrl, path, init, cookieHeader, clientIp);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'API request failed';
 
@@ -93,12 +97,16 @@ function sendApiRequest(
   path: string,
   init: RequestInit & { useInternalUrl?: boolean },
   cookieHeader: string,
+  clientIp: string | null,
 ): Promise<Response> {
   return fetch(`${baseUrl}${path}`, {
     ...init,
     headers: {
       accept: 'application/json',
       cookie: cookieHeader,
+      // The API rate-limits sign-in and token routes per visitor. Called from here, every visitor
+      // would otherwise arrive with this container's address and share one budget.
+      ...(clientIp ? { [CLIENT_IP_HEADER]: clientIp } : {}),
       ...init.headers,
     },
     cache: init.cache ?? 'no-store',

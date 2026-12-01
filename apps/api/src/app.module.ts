@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
+import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { resolve } from 'node:path';
 import { apiEnvSchema } from '@churchflow/shared';
 import { PrismaModule } from './prisma/prisma.module';
+import { ClientThrottlerGuard } from './common/guards/client-throttler.guard';
 import { UserLocaleModule } from './common/locale/user-locale.module';
 import { EmailModule } from './modules/email/email.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -39,13 +41,11 @@ import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
       ignoreEnvFile: process.env['NODE_ENV'] === 'production',
       validate: (env) => apiEnvSchema.parse(env),
     }),
-    // Deliberately not enforced: ThrottlerGuard is not registered as an APP_GUARD, so every
-    // @Throttle in the API is a declaration and nothing more. Its default tracker keys on
-    // req.ip, and no request reaches this API carrying a client address — browser calls are
-    // proxied through the web app's /v1 rewrite and server-rendered pages call it directly
-    // from the Next container, so every caller looks like the same one. Enforcing that would
-    // spend one person's budget on everybody. Registering the guard needs a tracker that
-    // keys on the session user, and a client address that survives the hop, first.
+    // Enforced by ClientThrottlerGuard below, and only on routes that declare `@Throttle`. It
+    // keys on the visitor's address from `CF-Connecting-IP`, which the web app forwards on its
+    // `/v1` rewrite and on its server-side calls; without it every caller would look like the
+    // web app's container and share one budget. The limit here is only the fallback a route's
+    // own declaration overrides.
     ThrottlerModule.forRoot([
       {
         ttl: 60_000,
@@ -80,5 +80,6 @@ import { AiAssistantModule } from './modules/ai-assistant/ai-assistant.module';
     MediaModule,
     HealthModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: ClientThrottlerGuard }],
 })
 export class AppModule {}

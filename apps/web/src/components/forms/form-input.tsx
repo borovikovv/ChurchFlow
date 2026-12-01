@@ -1,6 +1,6 @@
 'use client';
 
-import type { InputHTMLAttributes } from 'react';
+import type { InputHTMLAttributes, Ref } from 'react';
 import { FormField } from './form-field';
 
 type FormInputProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -8,6 +8,7 @@ type FormInputProps = InputHTMLAttributes<HTMLInputElement> & {
   fieldClassName?: string | undefined;
   label: string;
   labelClassName?: string | undefined;
+  ref?: Ref<HTMLInputElement> | undefined;
 };
 
 export function FormInput({

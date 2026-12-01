@@ -3,7 +3,10 @@ import {
   Controller,
   Delete,
   Get,
+  HttpException,
+  HttpStatus,
   Inject,
+  Logger,
   Param,
   ParseUUIDPipe,
   Post,
@@ -33,6 +36,7 @@ const TELEGRAM_STATE_COOKIE = 'churchflow_telegram_state';
 const TELEGRAM_VERIFIER_COOKIE = 'churchflow_telegram_verifier';
 const TELEGRAM_NONCE_COOKIE = 'churchflow_telegram_nonce';
 const TELEGRAM_REDIRECT_COOKIE = 'churchflow_telegram_redirect';
+const SERVER_ERROR_STATUS: number = HttpStatus.INTERNAL_SERVER_ERROR;
 
 interface AuthUserResult {
   id: string;
@@ -83,6 +87,8 @@ interface AuthControllerService {
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     @Inject(AuthService) private readonly authService: AuthControllerService,
     private readonly config: ConfigService,
@@ -161,8 +167,7 @@ export class AuthController {
       this.setAuthCookies(response, result);
       response.redirect(new URL(result.redirectTo, this.webAppUrl).toString());
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : 'Telegram login failed';
-      response.redirect(this.loginUrl(message));
+      response.redirect(this.loginUrl(this.visibleReason(caught)));
     }
   }
 
@@ -232,6 +237,22 @@ export class AuthController {
     response.clearCookie(TELEGRAM_VERIFIER_COOKIE, this.telegramCookieOptions);
     response.clearCookie(TELEGRAM_NONCE_COOKIE, this.telegramCookieOptions);
     response.clearCookie(TELEGRAM_REDIRECT_COOKIE, this.telegramCookieOptions);
+  }
+
+  // This endpoint answers with a redirect, so it never reaches the exception filter that replaces
+  // a server fault with a generic message. Only an error meant for the visitor may end up in the
+  // address bar; anything else - a database or configuration message - is logged instead.
+  private visibleReason(caught: unknown): string {
+    if (caught instanceof HttpException && caught.getStatus() < SERVER_ERROR_STATUS) {
+      return caught.message;
+    }
+
+    this.logger.error(
+      { event: 'Telegram login redirect failed unexpectedly' },
+      caught instanceof Error ? caught.stack : undefined,
+    );
+
+    return 'Telegram login failed';
   }
 
   private loginUrl(error: string): string {

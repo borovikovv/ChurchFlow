@@ -180,6 +180,32 @@ test('an open rollout window warns once, and again on its last day', async () =>
   assert.equal(notified[1].bodyMessage.deadline, '2026-09-02T06:00:00.000Z');
 });
 
+test('a trial is not warned about until its last week', async () => {
+  // NOW is 2026-09-01T12:00Z. A brand-new church on a 14-day trial must not be told on its first
+  // night that a subscription is required.
+  const freshTrial = {
+    id: 'a',
+    organizationId: 'org-a',
+    restrictAfter: new Date('2026-09-15T12:00:00.000Z'),
+    organization: { members: [{ id: 'm-a' }] },
+  };
+  const lastWeek = {
+    id: 'b',
+    organizationId: 'org-b',
+    restrictAfter: new Date('2026-09-07T12:00:00.000Z'),
+    organization: { members: [{ id: 'm-b' }] },
+  };
+
+  const { instance, notified } = scheduler({ open: [freshTrial, lastWeek] });
+
+  const result = await instance.run(NOW);
+
+  assert.equal(result.warnedCount, 1);
+  assert.equal(notified.length, 1);
+  assert.equal(notified[0].organizationId, 'org-b');
+  assert.equal(notified[0].dedupeKey, 'transition-window');
+});
+
 test('a held lock means the job does no work at all', async () => {
   const repository = {
     listRestrictionDue: async () => {

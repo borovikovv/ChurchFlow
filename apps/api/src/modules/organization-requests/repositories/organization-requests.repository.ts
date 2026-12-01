@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, type OrganizationRequestStatus } from '@churchflow/db';
 import type { CreateOrganizationRequestInput } from '@churchflow/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
+import { newOrganizationSubscription } from '../../billing/subscription-transitions';
 
 interface ApproveOrganizationRequestInput {
   id: string;
@@ -411,9 +412,7 @@ export class OrganizationRequestsRepository {
           // Same reason as platform-admin creation: an organization without a subscription row
           // resolves to no entitlements at all, so it is created inside this transaction.
           subscription: {
-            create: {
-              status: 'PENDING',
-            },
+            create: newOrganizationSubscription(new Date()),
           },
         },
       });

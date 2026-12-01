@@ -348,6 +348,13 @@ test('redirect normalization accepts only canonical same-origin URLs', () => {
   assert.equal(normalizeInternalRedirect('https://evil.example/path', appUrl), undefined);
   assert.equal(normalizeInternalRedirect('/%5c%5cevil.example', appUrl), undefined);
   assert.equal(normalizeInternalRedirect('/%2f%2fevil.example', appUrl), undefined);
+  // Same origin before the dot segments collapse, a different host after.
+  assert.equal(normalizeInternalRedirect('/x/..//evil.example/path', appUrl), undefined);
+  assert.equal(normalizeInternalRedirect('/.//evil.example', appUrl), undefined);
+  assert.equal(
+    normalizeInternalRedirect('https://churchflow.test/x/..//evil.example', appUrl),
+    undefined,
+  );
 });
 
 test('redirect normalization is scoped to the configured stage origin', () => {
@@ -959,4 +966,40 @@ test('only the path is ever readable from a redirect, because the rest is a cred
   assert.equal(redirectPath('/profile#section'), '/profile');
   assert.equal(redirectPath('/profile'), '/profile');
   assert.equal(redirectPath(null), null);
+});
+
+test('Telegram callback never puts an internal error message in the address bar', async () => {
+  const { UnauthorizedException } = require('@nestjs/common');
+  const telegramCookies = cookieHeader({
+    churchflow_telegram_state: 'state',
+    churchflow_telegram_verifier: 'verifier',
+    churchflow_telegram_nonce: 'nonce',
+  });
+
+  const failWith = async (error) => {
+    const controller = createAuthController(undefined, 'https://stage.mychurchflow.org', {
+      completeTelegramLogin: async () => {
+        throw error;
+      },
+    });
+    const response = new FakeResponse();
+    await controller.completeTelegramLogin(
+      'telegram-code',
+      'state',
+      undefined,
+      { headers: { cookie: telegramCookies } },
+      response,
+    );
+
+    return new URL(response.redirectUrl).searchParams.get('error');
+  };
+
+  assert.equal(
+    await failWith(new Error('Invalid `prisma.user.findUnique()` invocation: connection refused')),
+    'Telegram login failed',
+  );
+  assert.equal(
+    await failWith(new UnauthorizedException('Account is not invited to ChurchFlow')),
+    'Account is not invited to ChurchFlow',
+  );
 });

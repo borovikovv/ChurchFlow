@@ -5,6 +5,7 @@ import { queueUnsubscribe } from '../../billing/billing-unsubscribe-queue';
 import {
   cancellationTransition,
   canRequestCancellation,
+  newOrganizationSubscription,
 } from '../../billing/subscription-transitions';
 import type { createOrganizationSchema, UpdateOrganizationInput } from '@churchflow/shared';
 import type { z } from 'zod';
@@ -154,12 +155,9 @@ export class OrganizationsRepository {
             },
           },
           // Entitlement resolution reads a missing subscription as "no entitlements", so the
-          // row is created with the organization rather than left to a later job. No
-          // restrictAfter: only organizations that predate billing get a transition window.
+          // row is created with the organization rather than left to a later job.
           subscription: {
-            create: {
-              status: 'PENDING',
-            },
+            create: newOrganizationSubscription(new Date()),
           },
         },
       });
