@@ -51,8 +51,8 @@ function createService(overrides = {}) {
       issued.push(input);
     },
     consumeSignInTokenByHash: async () => null,
-    findLiveSignInTokens: async () => [],
-    recordFailedCodeAttempts: async () => {},
+    reserveSignInCodeAttempts: async () => [],
+    retireExhaustedSignInTokens: async () => {},
     consumeSignInTokenById: async () => true,
     consumeVerificationToken: async () => null,
     ...overrides.repository,
@@ -347,17 +347,20 @@ test('a platform admin without membership lands on the admin area, not a request
   assert.equal(result.redirectTo, '/admin/organizations');
 });
 
-test('a wrong code is counted against every token the address has live', async () => {
-  const attempts = [];
+test('a guess is paid for before the code is compared', async () => {
+  const calls = [];
   const codeHash = await hashEmailLoginCode('123456');
   const { service } = createService({
     repository: {
-      findLiveSignInTokens: async () => [
-        { id: 'token-2', codeHash, redirectTo: null },
-        { id: 'token-1', codeHash, redirectTo: null },
-      ],
-      recordFailedCodeAttempts: async (email) => {
-        attempts.push(email);
+      reserveSignInCodeAttempts: async (email) => {
+        calls.push(['reserve', email]);
+        return [
+          { id: 'token-2', codeHash, redirectTo: null },
+          { id: 'token-1', codeHash, redirectTo: null },
+        ];
+      },
+      retireExhaustedSignInTokens: async (email) => {
+        calls.push(['retire', email]);
       },
     },
   });
@@ -368,27 +371,31 @@ test('a wrong code is counted against every token the address has live', async (
   );
 
   // Counted per address, not per token: asking for more links must never buy more guesses.
-  // Whether that attempt was the last one is decided by the statement that records it, so
-  // concurrent guesses cannot each read the same stale count.
-  assert.deepEqual(attempts, [EMAIL]);
+  // The attempt is reserved by one statement before any comparison, so concurrent guesses
+  // cannot each be compared while the count still looks fresh.
+  assert.deepEqual(calls, [
+    ['reserve', EMAIL],
+    ['retire', EMAIL],
+  ]);
 });
 
-test('nothing is counted when the address has no live token to guess at', async () => {
-  const attempts = [];
+test('a code is not compared once every token has spent its guesses', async () => {
+  const retired = [];
   const { service } = createService({
     repository: {
-      findLiveSignInTokens: async () => [],
-      recordFailedCodeAttempts: async (email) => {
-        attempts.push(email);
+      // The reservation returns nothing once no live token has a guess left, whatever the code.
+      reserveSignInCodeAttempts: async () => [],
+      retireExhaustedSignInTokens: async (email) => {
+        retired.push(email);
       },
     },
   });
 
   await assert.rejects(
-    service.completeSignInWithCode({ email: EMAIL, code: '999999' }, {}),
+    service.completeSignInWithCode({ email: EMAIL, code: '123456' }, {}),
     /This sign-in code is no longer valid/,
   );
-  assert.deepEqual(attempts, []);
+  assert.deepEqual(retired, []);
 });
 
 // Anybody who knows an address can ask for a link, so a later request must not be able to
@@ -399,7 +406,7 @@ test('a code still works after a later request for the same address', async () =
   const consumed = [];
   const { service } = createService({
     repository: {
-      findLiveSignInTokens: async () => [
+      reserveSignInCodeAttempts: async () => [
         { id: 'newer', codeHash: newer, redirectTo: null },
         { id: 'held', codeHash: held, redirectTo: '/dashboard/org-1' },
       ],
@@ -417,15 +424,15 @@ test('a code still works after a later request for the same address', async () =
   assert.equal(result.redirectTo, '/dashboard/org-1');
 });
 
-test('losing the race to consume a token is not counted as a wrong guess', async () => {
-  const attempts = [];
+test('losing the race to consume a token retires nothing', async () => {
+  const retired = [];
   const codeHash = await hashEmailLoginCode('123456');
   const { service } = createService({
     repository: {
-      findLiveSignInTokens: async () => [{ id: 'token-1', codeHash, redirectTo: null }],
+      reserveSignInCodeAttempts: async () => [{ id: 'token-1', codeHash, redirectTo: null }],
       consumeSignInTokenById: async () => false,
-      recordFailedCodeAttempts: async (email) => {
-        attempts.push(email);
+      retireExhaustedSignInTokens: async (email) => {
+        retired.push(email);
       },
     },
   });
@@ -434,14 +441,14 @@ test('losing the race to consume a token is not counted as a wrong guess', async
     service.completeSignInWithCode({ email: EMAIL, code: '123456' }, {}),
     /This sign-in code is no longer valid/,
   );
-  assert.deepEqual(attempts, []);
+  assert.deepEqual(retired, []);
 });
 
 test('a correct code signs in only while the token is still there to consume', async () => {
   const codeHash = await hashEmailLoginCode('123456');
   const { service } = createService({
     repository: {
-      findLiveSignInTokens: async () => [{ id: 'token-1', codeHash, redirectTo: null }],
+      reserveSignInCodeAttempts: async () => [{ id: 'token-1', codeHash, redirectTo: null }],
       consumeSignInTokenById: async () => false,
     },
   });
@@ -456,7 +463,7 @@ test('a correct code produces the same session a link would have', async () => {
   const codeHash = await hashEmailLoginCode('123456');
   const { service } = createService({
     repository: {
-      findLiveSignInTokens: async () => [{ id: 'token-1', codeHash, redirectTo: null }],
+      reserveSignInCodeAttempts: async () => [{ id: 'token-1', codeHash, redirectTo: null }],
     },
   });
 

@@ -39,7 +39,9 @@ export class EmailAuthController {
 
   @Post('request')
   @HttpCode(202)
-  @Throttle({ default: { limit: 5, ttl: 15 * 60_000 } })
+  // Per visitor address, and a whole church can share one on its Wi-Fi on a Sunday. How much mail
+  // one inbox receives is capped separately, per address, in the service.
+  @Throttle({ default: { limit: 20, ttl: 15 * 60_000 } })
   async requestSignIn(
     @Body() body: EmailSignInRequestDto,
     @Req() request: Request,
@@ -84,7 +86,9 @@ export class EmailAuthController {
   }
 
   @Post('code')
-  @Throttle({ default: { limit: 10, ttl: 15 * 60_000 } })
+  // Generous for a shared address: guessing is capped per token in the service, five guesses
+  // however many requests arrive at once. This only stops one address hammering many inboxes.
+  @Throttle({ default: { limit: 30, ttl: 15 * 60_000 } })
   async completeSignInWithCode(
     @Body() body: EmailSignInCodeDto,
     @Req() request: Request,
@@ -102,7 +106,7 @@ export class EmailAuthController {
 
   @Post('verify/request')
   @UseGuards(SessionAuthGuard)
-  @Throttle({ default: { limit: 5, ttl: 60 * 60_000 } })
+  @Throttle({ default: { limit: 20, ttl: 60 * 60_000 } })
   requestVerification(@Req() request: AuthenticatedRequest): Promise<{ ok: true }> {
     if (!request.auth) {
       throw new Error('Authenticated request missing auth payload');

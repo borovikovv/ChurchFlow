@@ -230,20 +230,21 @@ export class EmailAuthService {
   ): Promise<CompleteEmailSignInResult> {
     const email = normalizeLoginEmail(input.email);
     // More than one token can be live for an address, because asking for a new link no longer
-    // retires the older ones. The code being offered may belong to any of them.
-    const live = await this.repository.findLiveSignInTokens(email);
-    const token = await this.matchingSignInToken(input.code, live);
+    // retires the older ones. The code being offered may belong to any of them, and a guess is
+    // paid for on every one of them before it is compared, so concurrent guesses cannot get more
+    // comparisons than the cap allows.
+    const reserved = await this.repository.reserveSignInCodeAttempts(email);
+    const token = await this.matchingSignInToken(input.code, reserved);
 
     if (!token) {
-      // Counted against every live token, so issuing more of them never buys more guesses.
-      if (live.length > 0) {
-        await this.repository.recordFailedCodeAttempts(email);
+      if (reserved.length > 0) {
+        await this.repository.retireExhaustedSignInTokens(email);
       }
 
       throw new UnauthorizedException('This sign-in code is no longer valid');
     }
 
-    // Losing the race to consume is not a wrong guess, so it costs no attempt.
+    // Losing the race to consume is not a wrong guess, so it retires nothing.
     if (!(await this.repository.consumeSignInTokenById(token.id))) {
       throw new UnauthorizedException('This sign-in code is no longer valid');
     }
