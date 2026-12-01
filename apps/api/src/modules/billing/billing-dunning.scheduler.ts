@@ -14,7 +14,8 @@ import { SubscriptionsRepository } from './repositories/subscriptions.repository
 
 const BILLING_DUNNING_JOB = 'billing.dunning';
 const BILLING_DUNNING_LOCK_TTL_MS = 10 * 60 * 1000;
-const FINAL_WARNING_WINDOW_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const FINAL_WARNING_WINDOW_MS = DAY_MS;
 
 export interface BillingDunningResult {
   reopenedCount: number;
@@ -220,7 +221,7 @@ export class BillingDunningScheduler {
 
   /**
    * Two warnings, both deduplicated by key rather than by a flag on the row: one when the job
-   * first sees an open window, and one in its last day. A rerun of the job re-sends neither.
+   * first sees an open window inside its last week, and one in its last day. A rerun of the job re-sends neither.
    */
   private async warnOpenTransitionWindows(now: Date): Promise<number> {
     const open = await this.subscriptionsRepository.listTransitionWindowOpen(now);
@@ -231,8 +232,14 @@ export class BillingDunningScheduler {
         continue;
       }
 
-      const isFinalDay =
-        subscription.restrictAfter.getTime() - now.getTime() <= FINAL_WARNING_WINDOW_MS;
+      const remainingMs = subscription.restrictAfter.getTime() - now.getTime();
+      // A trial is longer than the rollout window. Warning on its first night would greet a new
+      // church with "a subscription is required"; the first warning waits for the last week.
+      if (remainingMs > BILLING_TRANSITION_WINDOW_DAYS * DAY_MS) {
+        continue;
+      }
+
+      const isFinalDay = remainingMs <= FINAL_WARNING_WINDOW_MS;
 
       await this.billingService.notifyOrganizationAdmins({
         organizationId: subscription.organizationId,

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ButtonLink } from '@/components/ui/button';
 import { CardList } from '@/components/ui/card-list';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { formatIsoDate } from '@/lib/format-date';
@@ -56,6 +57,11 @@ export function OrganizationRequestStatusCardList({
           <div className="text-sm">
             <OrganizationRequestDetails request={request} />
           </div>
+          {request.status === 'APPROVED' && request.createdOrganization ? (
+            <ButtonLink href={`/dashboard/${request.createdOrganization.id}`}>
+              Open organization
+            </ButtonLink>
+          ) : null}
         </>
       )}
     />
