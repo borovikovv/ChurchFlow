@@ -8,14 +8,8 @@ import { DataTable } from '@/components/ui/data-table';
 import { StatusBadge } from '@/components/ui/status-badge';
 import { formatIsoDate } from '@/lib/format-date';
 import { OrganizationRequestActions } from './organization-request-actions';
-
-interface OrganizationRequestStatusTableProps {
-  requests: OrganizationRequestStatusItem[];
-  hasPendingRequest: boolean;
-  onResubmitted: (request: OrganizationRequestStatusItem) => void;
-  onDeleted: (requestId: string) => void;
-  onNotificationResult: (message: { tone: 'success' | 'warning'; text: string } | null) => void;
-}
+import { OrganizationRequestDetails } from './organization-request-details';
+import type { OrganizationRequestStatusListProps } from './organization-request-status-list.types';
 
 export function OrganizationRequestStatusTable({
   requests,
@@ -23,7 +17,7 @@ export function OrganizationRequestStatusTable({
   onResubmitted,
   onDeleted,
   onNotificationResult,
-}: OrganizationRequestStatusTableProps) {
+}: OrganizationRequestStatusListProps) {
   const columns = useMemo<Array<ColumnDef<OrganizationRequestStatusItem>>>(
     () => [
       {
@@ -61,33 +55,7 @@ export function OrganizationRequestStatusTable({
       {
         id: 'details',
         header: 'Details',
-        cell: ({ row }) => {
-          const request = row.original;
-
-          if (request.status === 'PENDING') {
-            return <span className="text-[var(--muted)]">Waiting for platform review</span>;
-          }
-
-          if (request.status === 'REJECTED') {
-            return (
-              <span className="text-[var(--muted)]">
-                {request.rejectionReason ?? 'The request was rejected.'}
-              </span>
-            );
-          }
-
-          if (request.status === 'APPROVED') {
-            return <span className="text-[var(--muted)]">Approved and ready to open.</span>;
-          }
-
-          if (request.status === 'EXPIRED') {
-            return (
-              <span className="text-[var(--muted)]">Expired request. You can submit it again.</span>
-            );
-          }
-
-          return null;
-        },
+        cell: ({ row }) => <OrganizationRequestDetails request={row.original} />,
       },
       {
         id: 'actions',

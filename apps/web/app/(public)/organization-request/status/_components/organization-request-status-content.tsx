@@ -6,6 +6,7 @@ import { ButtonLink } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { APP_ROUTES } from '@/routes';
 import type { OrganizationRequestStatusContentProps } from './organization-request-status-content.types';
+import { OrganizationRequestStatusCardList } from './organization-request-status-card-list';
 import { OrganizationRequestStatusTable } from './organization-request-status-table';
 
 export function OrganizationRequestStatusContent({
@@ -52,13 +53,26 @@ export function OrganizationRequestStatusContent({
         {requests.length === 0 ? (
           <p>No organization requests yet.</p>
         ) : (
-          <OrganizationRequestStatusTable
-            hasPendingRequest={hasPendingRequest}
-            onDeleted={removeRequest}
-            onNotificationResult={setFeedback}
-            onResubmitted={addResubmittedRequest}
-            requests={requests}
-          />
+          <>
+            <div className="md:hidden">
+              <OrganizationRequestStatusCardList
+                hasPendingRequest={hasPendingRequest}
+                onDeleted={removeRequest}
+                onNotificationResult={setFeedback}
+                onResubmitted={addResubmittedRequest}
+                requests={requests}
+              />
+            </div>
+            <div className="hidden md:block">
+              <OrganizationRequestStatusTable
+                hasPendingRequest={hasPendingRequest}
+                onDeleted={removeRequest}
+                onNotificationResult={setFeedback}
+                onResubmitted={addResubmittedRequest}
+                requests={requests}
+              />
+            </div>
+          </>
         )}
       </div>
     </main>

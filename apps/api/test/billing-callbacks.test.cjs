@@ -9,6 +9,8 @@ const { BillingService } = require('../dist/modules/billing/billing.service');
 const {
   callbackRole,
   isOutOfOrderCallback,
+  isRepeatCreditForSameCycle,
+  newOrganizationSubscription,
   transitionForCallbackStatus,
 } = require('../dist/modules/billing/subscription-transitions');
 const {
@@ -245,6 +247,8 @@ function billingService({
   // whether the payment being reported is already recorded as failed.
   lastEventAt = null,
   paymentAlreadyFailed = false,
+  // When the reported order was last credited with an access period.
+  lastOrderCreditAt = null,
   // AI actions counted in the window a late renewal moves away from.
   aiActionsToCarry = 0,
   carryOverFails = false,
@@ -293,7 +297,7 @@ function billingService({
 
       return { duplicate };
     },
-    findPaymentHistory: async () => ({ lastEventAt, paymentAlreadyFailed }),
+    findPaymentHistory: async () => ({ lastEventAt, paymentAlreadyFailed, lastOrderCreditAt }),
     resolveUnsubscribeRequest: async (orderId) => {
       cleared.push(orderId);
       return { count: 1 };
@@ -529,6 +533,91 @@ test('a renewal of the running subscription does not disturb its order ids', asy
   assert.equal('liqpayOrderId' in applied[0].update, false);
   assert.equal('amountMinor' in applied[0].update, false);
   assert.equal(applied[0].checkout, null);
+});
+
+test('the second report of a new subscription is recorded but not credited again', async () => {
+  // LiqPay announces a new subscription as `subscribed` and its first charge as `success`, under
+  // different payment ids. Crediting both pushed the next charge date out by two months and sent
+  // two "subscription renewed" notices for one payment.
+  const { service, applied, notified, unsubscribed } = billingService({
+    subscription: {
+      ...ACTIVE_SUBSCRIPTION,
+      currentPeriodEndsAt: addMonths(NOW, 1),
+    },
+    checkoutOrder: checkoutOrderRow({ orderId: 'order-1', status: 'PAID' }),
+    lastOrderCreditAt: new Date(NOW.getTime() - 60_000),
+  });
+  const { data, signature } = signedCallback({
+    status: 'success',
+    order_id: 'order-1',
+    payment_id: 58,
+    end_date: NOW.getTime(),
+  });
+
+  await service.handleCallback(data, signature, NOW);
+
+  assert.equal(applied.length, 1);
+  assert.equal(applied[0].update, null);
+  assert.equal(applied[0].credited, false);
+  assert.equal(applied[0].issue, 'repeat-credit-same-cycle');
+  assert.equal(notified.length, 0);
+  assert.deepEqual(unsubscribed, []);
+});
+
+test('a renewal a month after the last credit on its order is credited', async () => {
+  const { service, applied } = billingService({
+    subscription: ACTIVE_SUBSCRIPTION,
+    checkoutOrder: checkoutOrderRow({ orderId: 'order-1', status: 'PAID' }),
+    lastOrderCreditAt: new Date('2026-08-01T12:00:00.000Z'),
+  });
+
+  const { data, signature } = renewalCallback(59);
+
+  await service.handleCallback(data, signature, NOW);
+
+  assert.equal(applied[0].credited, true);
+  assert.equal(applied[0].update.status, 'ACTIVE');
+});
+
+test('only a paid callback close to the last credit on its order is a repeat', () => {
+  const lastOrderCreditAt = new Date('2026-09-01T11:59:00.000Z');
+
+  assert.equal(
+    isRepeatCreditForSameCycle({ outcome: 'paid', eventAt: NOW, lastOrderCreditAt }),
+    true,
+  );
+  // Order of arrival does not matter: the `success` may land before the `subscribed`.
+  assert.equal(
+    isRepeatCreditForSameCycle({
+      outcome: 'paid',
+      eventAt: new Date('2026-09-01T11:58:00.000Z'),
+      lastOrderCreditAt,
+    }),
+    true,
+  );
+  assert.equal(
+    isRepeatCreditForSameCycle({ outcome: 'failed', eventAt: NOW, lastOrderCreditAt }),
+    false,
+  );
+  assert.equal(
+    isRepeatCreditForSameCycle({ outcome: 'paid', eventAt: NOW, lastOrderCreditAt: null }),
+    false,
+  );
+  assert.equal(
+    isRepeatCreditForSameCycle({
+      outcome: 'paid',
+      eventAt: addMonths(lastOrderCreditAt, 1),
+      lastOrderCreditAt,
+    }),
+    false,
+  );
+});
+
+test('a new organization starts with a trial of full access', () => {
+  assert.deepEqual(newOrganizationSubscription(NOW), {
+    status: 'PENDING',
+    restrictAfter: new Date('2026-09-15T12:00:00.000Z'),
+  });
 });
 
 // The period ran out at 08:00 the day before; the renewal lands at NOW and its month starts there.

@@ -34,6 +34,7 @@ import {
   canRequestCancellation,
   classifyCallbackStatus,
   isOutOfOrderCallback,
+  isRepeatCreditForSameCycle,
   transitionForCallbackStatus,
   type CallbackOutcome,
   type CallbackRole,
@@ -47,6 +48,7 @@ const BILLING_CURRENCY = 'UAH';
 // More than a couple of collisions on one subscription is not contention, it is a bug.
 const CALLBACK_APPLY_ATTEMPTS = 3;
 const OUT_OF_ORDER_ISSUE = 'out-of-order-callback';
+const REPEAT_CREDIT_ISSUE = 'repeat-credit-same-cycle';
 const NOTIFICATION_PREFERENCE_KEY = 'organizationUpdatesEnabled' as const;
 
 type SubscriptionRecord = NonNullable<
@@ -337,14 +339,21 @@ export class BillingService {
       lastEventAt: history.lastEventAt,
       paymentAlreadyFailed: history.paymentAlreadyFailed,
     });
-    const issue = review?.issue ?? (outOfOrder ? OUT_OF_ORDER_ISSUE : null);
+    const repeatCredit = isRepeatCreditForSameCycle({
+      outcome,
+      eventAt: callback.eventAt ?? now,
+      lastOrderCreditAt: history.lastOrderCreditAt,
+    });
+    const issue =
+      review?.issue ??
+      (outOfOrder ? OUT_OF_ORDER_ISSUE : repeatCredit ? REPEAT_CREDIT_ISSUE : null);
 
     // A retired order decides nothing about the subscription whatever it reports: it was
     // abandoned, or it has already been replaced by the order that is live now. Letting one
     // through is how a tab left open on a cancelled subscription revives it, and how last
     // month's order takes the live one's place when its own renewal lands late.
     const transition =
-      blocked || outOfOrder || role === 'retired-checkout'
+      blocked || outOfOrder || repeatCredit || role === 'retired-checkout'
         ? null
         : transitionForCallbackStatus({
             current: subscription,
@@ -418,6 +427,16 @@ export class BillingService {
     if (outOfOrder) {
       this.logger.warn({
         event: 'LiqPay callback was overtaken by one already applied and changed nothing',
+        orderId,
+        paymentId,
+        status: callback.status,
+        organizationId: subscription.organizationId,
+      });
+    }
+
+    if (repeatCredit) {
+      this.logger.warn({
+        event: 'LiqPay reported an already credited purchase again and it was not credited twice',
         orderId,
         paymentId,
         status: callback.status,

@@ -1,6 +1,10 @@
 import type { SubscriptionStatus } from '@churchflow/db';
-import { BILLING_GRACE_PERIOD_DAYS } from '@churchflow/shared';
+import { BILLING_GRACE_PERIOD_DAYS, BILLING_TRIAL_PERIOD_DAYS } from '@churchflow/shared';
 import { addMonths, daysFromNow } from './billing-time';
+
+// Well under a month and well over the minutes between LiqPay's two reports of one new
+// subscription, so neither a genuine renewal nor a late one falls inside it.
+const MIN_RENEWAL_INTERVAL_MS = 20 * 24 * 60 * 60 * 1000;
 
 // LiqPay reports the outcome of a charge in `status`. Anything not listed here - the wait_*
 // family, 3DS challenges, and statuses LiqPay may add later - means "not decided yet" and must
@@ -262,6 +266,39 @@ export function isOutOfOrderCallback(input: {
   // Equal stamps are left alone: LiqPay reports a charge and its subscription event at the same
   // instant, and neither of them supersedes the other.
   return Boolean(input.eventAt && input.lastEventAt && input.eventAt < input.lastEventAt);
+}
+
+/**
+ * Whether a paid callback is a second report of a purchase this order has already been credited
+ * for. LiqPay announces a new subscription twice - `subscribed` for the subscription and
+ * `success` (or `sandbox`) for its first charge - under different payment ids, so the credit index
+ * cannot tell them apart, and crediting both hands out two months for one payment. Genuine charges
+ * on one order are a month apart, so a credit on the same order within a fraction of that is the
+ * same purchase, whichever of the two arrived first.
+ */
+export function isRepeatCreditForSameCycle(input: {
+  outcome: CallbackOutcome;
+  /** When the reported event happened, falling back to when it reached us. */
+  eventAt: Date;
+  /** When this order was last credited with an access period, or null if it never was. */
+  lastOrderCreditAt: Date | null;
+}): boolean {
+  if (input.outcome !== 'paid' || !input.lastOrderCreditAt) return false;
+
+  return (
+    Math.abs(input.eventAt.getTime() - input.lastOrderCreditAt.getTime()) < MIN_RENEWAL_INTERVAL_MS
+  );
+}
+
+/**
+ * New organizations start in a trial: PENDING with full access until `restrictAfter`. The dunning
+ * job then warns before the trial ends and restricts the organization if nobody subscribed.
+ */
+export function newOrganizationSubscription(now: Date): {
+  status: 'PENDING';
+  restrictAfter: Date;
+} {
+  return { status: 'PENDING', restrictAfter: daysFromNow(now, BILLING_TRIAL_PERIOD_DAYS) };
 }
 
 export function canRequestCancellation(subscription: {

@@ -56,6 +56,9 @@ export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
 export const BILLING_TRANSITION_WINDOW_DAYS = 7;
 export const BILLING_GRACE_PERIOD_DAYS = 7;
 
+/** Full access a newly created organization gets before a subscription is required. */
+export const BILLING_TRIAL_PERIOD_DAYS = 14;
+
 /**
  * How long an offered checkout is reused instead of a fresh order being minted. Two clicks
  * seconds apart are one intent, and every extra order is another LiqPay page that can still be
