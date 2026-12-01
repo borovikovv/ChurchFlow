@@ -208,41 +208,59 @@ export class EmailAuthRepository {
     });
   }
 
-  // Every live token for the address, newest first, because more than one can now be live at
-  // once and the code somebody is holding may belong to any of them. Bounded by the same cap
-  // that limits how many can be issued, so one wrong guess costs a fixed amount of key
-  // derivation however the table happens to look.
-  async findLiveSignInTokens(email: string): Promise<LiveEmailSignInToken[]> {
-    return this.prisma.emailLoginToken.findMany({
-      where: { email, purpose: 'sign_in', consumedAt: null, expiresAt: { gt: new Date() } },
-      select: { id: true, codeHash: true, redirectTo: true },
-      orderBy: { createdAt: 'desc' },
-      take: EMAIL_LOGIN_REQUESTS_PER_WINDOW,
-    });
-  }
-
-  // One wrong guess spends an attempt on every token the address has live, so asking for more
-  // links can never buy more guesses.
+  // Spends one guess on every token the address has live and hands back the tokens it was spent
+  // on, newest first. Only a token that still had a guess left is returned, so the code is only
+  // ever compared against tokens this very request has paid for.
   //
-  // Counting the attempt and deciding whether it was the last one have to be one statement.
-  // Reading the count first and burning the token second lets concurrent guesses each see the
-  // same stale count and walk straight past the cap.
+  // The guess has to be paid for before the code is compared, in one statement. Comparing first
+  // and counting afterwards let concurrent guesses all be compared while the count still looked
+  // fresh, so a burst of parallel requests walked straight past the cap. Bounded by the same cap
+  // that limits how many tokens can be issued, so one guess costs a fixed amount of key
+  // derivation however the table happens to look, and asking for more links never buys more
+  // guesses.
+  //
   // These columns are `timestamp` without a zone and Prisma writes UTC into them, so the clock
   // has to be read as UTC too. Bare `now()` would be read in the server's own zone, which is
   // only the same thing while that zone happens to be UTC.
-  async recordFailedCodeAttempts(email: string): Promise<void> {
+  async reserveSignInCodeAttempts(email: string): Promise<LiveEmailSignInToken[]> {
+    const reserved = await this.prisma.$queryRaw<Array<LiveEmailSignInToken & { createdAt: Date }>>`
+      UPDATE "email_login_tokens" AS token
+      SET "attempt_count" = token."attempt_count" + 1
+      WHERE token."id" IN (
+          SELECT "id"
+          FROM "email_login_tokens"
+          WHERE "email" = ${email}::citext
+            AND "purpose" = 'sign_in'::"EmailLoginTokenPurpose"
+            AND "consumed_at" IS NULL
+            AND "expires_at" > (now() AT TIME ZONE 'UTC')
+            AND "attempt_count" < ${EMAIL_LOGIN_MAX_CODE_ATTEMPTS}
+          ORDER BY "created_at" DESC
+          LIMIT ${EMAIL_LOGIN_REQUESTS_PER_WINDOW}
+          FOR UPDATE
+        )
+        AND token."consumed_at" IS NULL
+        AND token."attempt_count" < ${EMAIL_LOGIN_MAX_CODE_ATTEMPTS}
+      RETURNING token."id" AS "id",
+                token."code_hash" AS "codeHash",
+                token."redirect_to" AS "redirectTo",
+                token."created_at" AS "createdAt"
+    `;
+
+    return reserved
+      .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+      .map(({ id, codeHash, redirectTo }) => ({ id, codeHash, redirectTo }));
+  }
+
+  // After a wrong guess, a token that has spent its last one stops working for its link too,
+  // exactly as it did when the guess that exhausted it was counted after the comparison.
+  async retireExhaustedSignInTokens(email: string): Promise<void> {
     await this.prisma.$executeRaw`
       UPDATE "email_login_tokens"
-      SET "attempt_count" = "attempt_count" + 1,
-          "consumed_at" = CASE
-            WHEN "attempt_count" + 1 >= ${EMAIL_LOGIN_MAX_CODE_ATTEMPTS}
-              THEN (now() AT TIME ZONE 'UTC')
-            ELSE "consumed_at"
-          END
+      SET "consumed_at" = (now() AT TIME ZONE 'UTC')
       WHERE "email" = ${email}::citext
         AND "purpose" = 'sign_in'::"EmailLoginTokenPurpose"
         AND "consumed_at" IS NULL
-        AND "expires_at" > (now() AT TIME ZONE 'UTC')
+        AND "attempt_count" >= ${EMAIL_LOGIN_MAX_CODE_ATTEMPTS}
     `;
   }
 

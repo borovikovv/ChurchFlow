@@ -1,14 +1,16 @@
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { clearAuthCookies } from '@/auth/auth-cookies';
+import { CLIENT_IP_HEADER } from '@/api/client';
 import { serverEnv } from '@/env/server';
 
 export async function proxyApiRequest(path: string, init: RequestInit = {}): Promise<NextResponse> {
   const cookieStore = await cookies();
   const cookieHeader = cookieStore.toString();
+  const clientIp = (await headers()).get(CLIENT_IP_HEADER);
 
   try {
-    const response = await sendApiRequest(path, init, cookieHeader);
+    const response = await sendApiRequest(path, init, cookieHeader, clientIp);
 
     return apiResponse(response, { clearAuthCookies: response.status === 401 });
   } catch (error: unknown) {
@@ -24,14 +26,16 @@ async function sendApiRequest(
   path: string,
   init: RequestInit,
   cookieHeader: string,
+  clientIp: string | null,
 ): Promise<Response> {
-  const headers = new Headers(init.headers);
-  headers.set('accept', headers.get('accept') ?? 'application/json');
-  headers.set('cookie', cookieHeader);
+  const requestHeaders = new Headers(init.headers);
+  requestHeaders.set('accept', requestHeaders.get('accept') ?? 'application/json');
+  requestHeaders.set('cookie', cookieHeader);
+  if (clientIp) requestHeaders.set(CLIENT_IP_HEADER, clientIp);
 
   return fetch(`${serverEnv.API_INTERNAL_URL}${path}`, {
     ...init,
-    headers,
+    headers: requestHeaders,
     cache: 'no-store',
   });
 }
