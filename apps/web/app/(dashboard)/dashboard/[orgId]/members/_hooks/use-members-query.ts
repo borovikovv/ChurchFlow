@@ -78,6 +78,10 @@ export function useMembersQuery({
       return result.payload;
     },
     initialData: initialPayload,
+    // The mobile card list drops the pages it loaded past the first one only when it gets a new
+    // first-page array. With structural sharing a refetch whose first page did not change (say, a
+    // member archived from the second page) keeps the old array, so the stale card stayed on screen.
+    structuralSharing: false,
   });
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey });

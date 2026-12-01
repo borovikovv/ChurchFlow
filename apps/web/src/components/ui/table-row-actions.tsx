@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -98,6 +99,21 @@ export function TableRowActions({
     };
   }, [getMenuPosition, menuOpen]);
 
+  // Dialogs opened from the menu render inside it, so the menu has to stay open while one is
+  // shown (a closed <details> hides its content). Close the menu once that dialog closes.
+  useEffect(() => {
+    const menuContent = menuContentRef.current;
+    if (!menuContent) return;
+
+    const handleDialogClose = (event: Event) => {
+      if (event.target instanceof HTMLDialogElement) closeMenu();
+    };
+
+    // `close` does not bubble, so listen in the capture phase.
+    menuContent.addEventListener('close', handleDialogClose, true);
+    return () => menuContent.removeEventListener('close', handleDialogClose, true);
+  }, [closeMenu]);
+
   useCloseOnOutsideClick({
     closeOnEscape: true,
     refs: [menuRef as RefObject<Element | null>, ...ignoreOutsideClickRefs],
@@ -127,6 +143,12 @@ export function TableRowActions({
       </summary>
       <div
         className="fixed z-50 w-[220px] overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--surface)] p-1.5 shadow-[0_12px_32px_rgba(31,35,40,0.16)]"
+        onSubmit={(event) => {
+          // A form submitted straight from the menu is the chosen action. One confirmed in a
+          // dialog closes the menu when that dialog closes, so its pending state stays visible.
+          const submitter = (event.nativeEvent as SubmitEvent).submitter;
+          if (!submitter?.closest('dialog')) closeMenu();
+        }}
         ref={menuContentRef}
         style={{
           top: menuPosition?.top ?? 0,
