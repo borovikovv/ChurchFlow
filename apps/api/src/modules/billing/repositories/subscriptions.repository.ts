@@ -337,17 +337,21 @@ export class SubscriptionsRepository {
   }
 
   /**
-   * The two things a callback has to be judged against besides the subscription row: how recent
-   * the newest event we have already applied is, and whether this very payment is already on
-   * record as failed. Both come from the callback log, which until now was written and never read
+   * What a callback has to be judged against besides the subscription row: how recent the newest
+   * event we have already applied is, whether this very payment is already on record as failed,
+   * and when its order was last credited with an access period. Both come from the callback log, which until now was written and never read
    * for anything but duplicate detection.
    */
   async findPaymentHistory(input: {
     subscriptionId: string;
     orderId: string;
     paymentId: string;
-  }): Promise<{ lastEventAt: Date | null; paymentAlreadyFailed: boolean }> {
-    const [latest, failed] = await Promise.all([
+  }): Promise<{
+    lastEventAt: Date | null;
+    paymentAlreadyFailed: boolean;
+    lastOrderCreditAt: Date | null;
+  }> {
+    const [latest, failed, lastCredit] = await Promise.all([
       this.prisma.billingCallback.aggregate({
         where: { subscriptionId: input.subscriptionId, eventAt: { not: null } },
         _max: { eventAt: true },
@@ -360,9 +364,18 @@ export class SubscriptionsRepository {
         },
         select: { id: true },
       }),
+      this.prisma.billingCallback.findFirst({
+        where: { orderId: input.orderId, credited: true },
+        orderBy: { createdAt: 'desc' },
+        select: { eventAt: true, createdAt: true },
+      }),
     ]);
 
-    return { lastEventAt: latest._max.eventAt, paymentAlreadyFailed: failed !== null };
+    return {
+      lastEventAt: latest._max.eventAt,
+      paymentAlreadyFailed: failed !== null,
+      lastOrderCreditAt: lastCredit ? (lastCredit.eventAt ?? lastCredit.createdAt) : null,
+    };
   }
 
   /**
@@ -473,7 +486,8 @@ export class SubscriptionsRepository {
    * call site: a complimentary organization must never be walked into RESTRICTED by a job.
    *
    * PENDING rows with no `restrictAfter` are left alone on purpose. They are organizations
-   * created after rollout, which entitlement resolution already treats as read-only, so
+   * created after rollout but before new organizations got a trial, which entitlement resolution
+   * already treats as read-only, so
    * flipping their status would only produce a misleading "you are now read-only" notice.
    */
   listRestrictionDue(now: Date) {
