@@ -11,13 +11,13 @@ import {
   confirmCalendarEventImageAction,
   createCalendarEventAction,
   deleteCalendarEventAction,
-  enrichCalendarImageUrls,
   loadCalendarEventsAction,
   prepareCalendarEventImageAction,
   toggleCalendarTaskCompletionAction,
   updateCalendarEventAction,
   updateCalendarPreferencesAction,
 } from './actions';
+import { applyCalendarMediaUrls } from './_components/calendar-media-urls';
 import { CalendarManager } from './_components/calendar-manager';
 import {
   hasCalendarEventLinkParams,
@@ -51,7 +51,7 @@ async function loadLinkedEvent(
     `/organizations/${organizationId}/calendar-events/${link.eventId}${query}`,
   );
   if (!result.ok) return null;
-  await enrichCalendarImageUrls(organizationId, { events: [result.data], members: [] });
+  applyCalendarMediaUrls(organizationId, { events: [result.data], members: [] });
 
   return result.data;
 }
@@ -91,7 +91,7 @@ export default async function CalendarDashboardPage({
         serviceRoleGroups: emptyServiceRoleGroups(),
       };
   if (result.ok) {
-    await enrichCalendarImageUrls(orgId, payload);
+    applyCalendarMediaUrls(orgId, payload);
   }
 
   return (
