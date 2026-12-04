@@ -37,6 +37,7 @@ import {
 } from './recurrence/calendar-recurrence';
 import { sanitizeRichText } from './rich-text/sanitize-rich-text';
 import { validTimeZoneOrFallback } from '../../common/time/date-time';
+import { organizationMediaContentUrl } from '../media/private-media-url';
 import { userAvatarUrl } from '../media/user-avatar-url';
 import { NotificationsService } from '../notifications/notifications.service';
 import type {
@@ -1016,7 +1017,12 @@ function baseEventToItem(event: CalendarEventRecord): CalendarEventItem {
     assignees: event.assignees
       .map((assignee) => memberSummary(assignee.membership, event.organizationId))
       .filter((member): member is CalendarEventMemberSummary => member !== null),
-    image: event.imageAsset ? { id: event.imageAsset.id, url: null } : null,
+    image: event.imageAsset
+      ? {
+          id: event.imageAsset.id,
+          url: organizationMediaContentUrl(event.organizationId, event.imageAsset.id),
+        }
+      : null,
     serviceDetails: serviceDetailsSummary(event.serviceDetails, event.organizationId),
   };
 }
