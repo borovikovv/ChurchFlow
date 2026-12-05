@@ -1,11 +1,14 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@churchflow/db';
 import { BUDGET_AUDIT_ENTITY_TYPE } from '@churchflow/shared';
 import type { AuditLogsPage, ListAuditLogsQuery } from '@churchflow/shared';
+import { AUDIT_RETENTION_BATCH_SIZE, AUDIT_RETENTION_MAX_BATCHES } from './audit-retention';
 import { AuditRepository } from './repositories/audit.repository';
 
 @Injectable()
 export class AuditService {
+  private readonly logger = new Logger(AuditService.name);
+
   constructor(private readonly auditRepository: AuditRepository) {}
 
   async listForOrganization(
@@ -32,12 +35,19 @@ export class AuditService {
       limit: query.limit,
       ...(query.cursor ? { cursor: query.cursor } : {}),
       ...(query.entityType ? { entityType: query.entityType } : {}),
+      ...(query.search ? { search: query.search } : {}),
       ...(canReadBudgetHistory ? {} : { excludedEntityTypes: [BUDGET_AUDIT_ENTITY_TYPE] }),
     });
     const items = logs.slice(0, query.limit);
     // The repository skips the cursor row itself, so the cursor is the last row kept, not the first
     // row dropped.
     const next = logs.length > query.limit ? items[items.length - 1] : null;
+    const labels = await this.auditRepository.findEntityLabels(
+      organizationId,
+      items.flatMap((log) =>
+        log.entityId ? [{ entityType: log.entityType, entityId: log.entityId }] : [],
+      ),
+    );
 
     return {
       items: items.map((log) => ({
@@ -47,12 +57,33 @@ export class AuditService {
         action: log.action,
         entityType: log.entityType,
         entityId: log.entityId,
+        entityLabel:
+          (log.entityId ? labels.get(log.entityId) : undefined) ??
+          recordedEntityLabel(this.toJsonObject(log.metadata)),
         metadata: this.toJsonObject(log.metadata),
         createdAt: log.createdAt.toISOString(),
         actor: log.actor,
       })),
       nextCursor: next?.id ?? null,
     };
+  }
+
+  async purgeExpiredLogs(cutoff: Date) {
+    const purged = await this.auditRepository.purgeOlderThan({
+      cutoff,
+      batchSize: AUDIT_RETENTION_BATCH_SIZE,
+      maxBatches: AUDIT_RETENTION_MAX_BATCHES,
+    });
+
+    if (purged.exhausted) {
+      this.logger.warn({
+        event: 'Audit log retention hit the batch limit before draining the backlog',
+        cutoff: cutoff.toISOString(),
+        deletedCount: purged.deletedCount,
+      });
+    }
+
+    return { deletedCount: purged.deletedCount };
   }
 
   async record(input: {
@@ -87,4 +118,13 @@ export class AuditService {
   private toJsonObject(value: Prisma.JsonValue): Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {};
   }
+}
+
+// The name an entry recorded for its record, for records that no longer exist.
+function recordedEntityLabel(metadata: Record<string, unknown>): string | null {
+  for (const key of ['title', 'name', 'displayName', 'email']) {
+    const value = metadata[key];
+    if (typeof value === 'string' && value.trim()) return value;
+  }
+  return null;
 }

@@ -5,16 +5,20 @@ import {
   isOrganizationAdminRole,
   isOrganizationOwnerRole,
 } from '@/features/organizations/server/access';
-import type { AuditLogsPage, SubscriptionSummary } from '@churchflow/shared';
+import { AUDIT_ENTITY_TYPES, type SubscriptionSummary } from '@churchflow/shared';
+import { loadAuditLogsAction } from './actions';
+import { ACTIVITY_TAB } from './_components/audit-logs-section';
 import { OrganizationHomeManager } from './_components/organization-home-manager';
 import type { OrganizationHomeApiResponse } from './types';
 
 export default async function OrganizationDashboardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgId: string }>;
+  searchParams: Promise<{ tab?: string; type?: string; search?: string }>;
 }) {
-  const { orgId } = await params;
+  const [{ orgId }, query] = await Promise.all([params, searchParams]);
   const access = await getOrganizationAccessState();
   const membershipOrganization = access.organizations.find(
     (organization) => organization.id === orgId,
@@ -42,19 +46,29 @@ export default async function OrganizationDashboardPage({
   // routes for the owner and for platform admins only, so anyone else shown the section would
   // meet a 403 behind every button in it.
   const canManageBilling = organizationRole !== null && isOrganizationOwnerRole(organizationRole);
+  // The activity log is its own tab, for the administrators who may read it.
+  const activeTab = canManage && query.tab === ACTIVITY_TAB ? 'activity' : 'overview';
+  const auditEntityType = (AUDIT_ENTITY_TYPES as readonly string[]).includes(query.type ?? '')
+    ? (query.type ?? null)
+    : null;
+  const auditSearch = query.search?.trim().slice(0, 100) ?? '';
   const [logoUrlResult, auditResult, billingResult] = await Promise.all([
     logoAssetId
       ? apiFetch<{ url: string }>(`/organizations/${organization.id}/media/${logoAssetId}/read-url`)
       : Promise.resolve(null),
-    canManage
-      ? apiFetch<AuditLogsPage>(`/organizations/${organization.id}/audit-logs?limit=10`)
+    activeTab === 'activity'
+      ? loadAuditLogsAction({
+          organizationId: organization.id,
+          entityType: auditEntityType,
+          search: auditSearch,
+        })
       : Promise.resolve(null),
-    canManageBilling
+    canManageBilling && activeTab === 'overview'
       ? apiFetch<SubscriptionSummary>(`/organizations/${organization.id}/billing`)
       : Promise.resolve(null),
   ]);
   const logoUrl = logoUrlResult?.ok ? logoUrlResult.data.url : null;
-  const auditPage = auditResult?.ok ? auditResult.data : null;
+  const auditPage = auditResult?.ok ? auditResult.page : null;
 
   return (
     <OrganizationHomeManager
@@ -69,8 +83,13 @@ export default async function OrganizationDashboardPage({
       }}
       organizationRole={organizationRole}
       canManageBilling={canManageBilling}
-      auditLogs={auditPage?.items}
-      auditNextCursor={auditPage?.nextCursor ?? null}
+      activeTab={activeTab}
+      audit={{
+        entityType: auditEntityType,
+        search: auditSearch,
+        items: auditPage?.items,
+        nextCursor: auditPage?.nextCursor ?? null,
+      }}
       subscription={billingResult?.ok ? billingResult.data : null}
       subscriptionError={billingResult && !billingResult.ok ? billingResult.error.message : null}
     />

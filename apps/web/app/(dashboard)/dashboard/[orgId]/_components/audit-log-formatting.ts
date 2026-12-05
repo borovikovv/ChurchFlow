@@ -172,7 +172,7 @@ const auditEntityActionLabels: Record<(typeof AUDIT_ENTITY_ACTION_KEYS)[number],
   'WebsiteSection.DELETE': 'Website section deleted',
 };
 
-export function createAuditDateFormatter(locale: string) {
+export function createAuditDateFormatter(locale: string, timeZone = 'UTC') {
   return new Intl.DateTimeFormat(locale === 'uk' ? 'uk-UA' : 'en-US', {
     month: '2-digit',
     day: '2-digit',
@@ -180,9 +180,50 @@ export function createAuditDateFormatter(locale: string) {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
-    timeZone: 'UTC',
+    timeZone,
     timeZoneName: 'short',
   });
+}
+
+export interface AuditChangeRow {
+  field: string;
+  from: string | null;
+  to: string | null;
+}
+
+// Field-level changes an entry recorded: `changes` on an edit (calendar events, budget cells) and
+// `details` on a creation, where every row only has a new value.
+export function auditChangeRows(log: AuditLogListItem): {
+  kind: 'changes' | 'filledIn';
+  rows: AuditChangeRow[];
+} | null {
+  const changes = changeRows(log.metadata['changes']);
+  if (changes.length > 0) return { kind: 'changes', rows: changes };
+
+  const details = changeRows(log.metadata['details']);
+  return details.length > 0 ? { kind: 'filledIn', rows: details } : null;
+}
+
+function changeRows(value: unknown): AuditChangeRow[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.flatMap((change: unknown) => {
+    if (typeof change !== 'object' || change === null || !('field' in change)) return [];
+    const { field } = change;
+    if (typeof field !== 'string') return [];
+    const from = 'from' in change ? change.from : null;
+    const to = 'to' in change ? change.to : null;
+    return [{ field, from: auditChangeValue(from), to: auditChangeValue(to) }];
+  });
+}
+
+function auditChangeValue(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+export function budgetAmountCurrency(field: string): string | undefined {
+  return BUDGET_AMOUNT_CURRENCIES[field];
 }
 
 export function auditActorName(
@@ -285,7 +326,9 @@ export function auditMetadataSummary(
     return labels.metadataStatus(status);
   }
 
-  return log.entityType;
+  // The section and the record's name are shown with the entry, so the internal entity type
+  // would only repeat them.
+  return null;
 }
 
 function organizationGroupMetadataSummary(

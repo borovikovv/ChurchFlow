@@ -8,6 +8,11 @@ import type {
 import { CALENDAR_EVENT_REPEAT_PERIOD, CALENDAR_EVENT_TYPE } from '@churchflow/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { userAvatarSelect } from '../../media/user-avatar-url';
+import {
+  buildCalendarEventChanges,
+  calendarEventAuditSnapshot,
+  calendarEventCreatedMetadata,
+} from '../calendar-event-audit-metadata';
 
 const calendarEventInclude = {
   linkedMembership: {
@@ -362,7 +367,7 @@ export class CalendarEventsRepository {
           action: 'CREATE_CALENDAR_EVENT',
           entityType: 'CalendarEvent',
           entityId: event.id,
-          metadata: { type: input.type },
+          metadata: calendarEventCreatedMetadata(event),
         },
       });
 
@@ -380,7 +385,7 @@ export class CalendarEventsRepository {
       await this.assertManageableActor(tx, organizationId, actorUserId);
       const existing = await tx.calendarEvent.findFirst({
         where: { id: eventId, organizationId, deletedAt: null },
-        select: { id: true, type: true },
+        include: calendarEventInclude,
       });
       if (!existing) throw new Error('EVENT_NOT_FOUND');
 
@@ -473,7 +478,13 @@ export class CalendarEventsRepository {
           action: 'UPDATE_CALENDAR_EVENT',
           entityType: 'CalendarEvent',
           entityId: event.id,
-          metadata: { changedFields: Object.keys(input) },
+          metadata: {
+            title: event.title,
+            changes: buildCalendarEventChanges(
+              calendarEventAuditSnapshot(existing),
+              calendarEventAuditSnapshot(event),
+            ),
+          },
         },
       });
 
@@ -486,7 +497,7 @@ export class CalendarEventsRepository {
       await this.assertManageableActor(tx, organizationId, actorUserId);
       const event = await tx.calendarEvent.findFirst({
         where: { id: eventId, organizationId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, title: true, type: true, startsAt: true },
       });
       if (!event) throw new Error('EVENT_NOT_FOUND');
 
@@ -501,7 +512,11 @@ export class CalendarEventsRepository {
           action: 'DELETE_CALENDAR_EVENT',
           entityType: 'CalendarEvent',
           entityId: eventId,
-          metadata: {},
+          metadata: {
+            title: event.title,
+            type: event.type,
+            startsAt: event.startsAt.toISOString(),
+          },
         },
       });
 

@@ -11,18 +11,23 @@ import type {
 import type { OrganizationHomeApiResponse } from './types';
 
 const jsonHeaders = { 'content-type': 'application/json' };
+const AUDIT_LOGS_PAGE_SIZE = '20';
 
 export async function loadAuditLogsAction(input: {
   organizationId: string;
   cursor?: string | null;
   entityType?: string | null;
+  search?: string | null;
 }) {
-  const params = new URLSearchParams({ limit: '10' });
+  const params = new URLSearchParams({ limit: AUDIT_LOGS_PAGE_SIZE });
   if (input.cursor) {
     params.set('cursor', input.cursor);
   }
   if (input.entityType) {
     params.set('entityType', input.entityType);
+  }
+  if (input.search) {
+    params.set('search', input.search);
   }
 
   const result = await apiFetch<AuditLogsPage>(
