@@ -98,3 +98,23 @@ test('a created entry names the event and its filled-in details', () => {
     ['endsAt', 'biblePassage', 'songs', 'serviceRole.PREACHER'],
   );
 });
+
+test('re-created participants in another order do not read as a change', () => {
+  const participants = (names) =>
+    names.map((name) => ({
+      role: 'WORSHIP_LEAD',
+      displayNameSnapshot: name,
+      customName: null,
+      membership: null,
+    }));
+  const withTeam = (names) => {
+    const event = serviceEvent();
+    event.serviceDetails = { ...event.serviceDetails, participants: participants(names) };
+    return event;
+  };
+
+  assert.deepEqual(
+    changes(withTeam(['Olha', 'Anna', 'Maria']), withTeam(['Maria', 'Olha', 'Anna'])),
+    [],
+  );
+});

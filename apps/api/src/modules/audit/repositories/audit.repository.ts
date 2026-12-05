@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import type { Prisma } from '@churchflow/db';
+import { Prisma } from '@churchflow/db';
+import type { KnowledgeVisibility } from '@churchflow/shared';
 import { PrismaService } from '../../../prisma/prisma.service';
 
 // A search matches at most this many records of each kind. The log is read a page at a time, so
@@ -44,6 +45,7 @@ export class AuditRepository {
     cursor?: string;
     entityType?: string;
     excludedEntityTypes?: string[];
+    knowledgeVisibilities: KnowledgeVisibility[];
     search?: string;
     limit: number;
   }) {
@@ -52,7 +54,13 @@ export class AuditRepository {
       and.push({ entityType: { notIn: input.excludedEntityTypes } });
     }
     if (input.search) {
-      and.push({ OR: await this.searchConditions(input.organizationId, input.search) });
+      and.push({
+        OR: await this.searchConditions(
+          input.organizationId,
+          input.search,
+          input.knowledgeVisibilities,
+        ),
+      });
     }
 
     return this.prisma.auditLog.findMany({
@@ -82,6 +90,7 @@ export class AuditRepository {
   async findEntityLabels(
     organizationId: string,
     entities: { entityType: string; entityId: string }[],
+    knowledgeVisibilities: KnowledgeVisibility[],
   ): Promise<Map<string, string>> {
     const idsOf = (type: string) => [
       ...new Set(entities.filter((e) => e.entityType === type).map((e) => e.entityId)),
@@ -118,7 +127,8 @@ export class AuditRepository {
         ),
         when('KnowledgeEntry', () =>
           this.prisma.knowledgeEntry.findMany({
-            where: byIds('KnowledgeEntry'),
+            // Knowledge entries can be hidden from admins, and so must their titles be.
+            where: { ...byIds('KnowledgeEntry'), visibility: { in: knowledgeVisibilities } },
             select: { id: true, title: true },
           }),
         ),
@@ -167,7 +177,12 @@ export class AuditRepository {
   }
 
   // Deletes in batches so a large backlog never holds one long lock on the table.
-  async purgeOlderThan(input: { cutoff: Date; batchSize: number; maxBatches: number }) {
+  async purgeOlderThan(input: {
+    cutoff: Date;
+    exemptEntityTypes: readonly string[];
+    batchSize: number;
+    maxBatches: number;
+  }) {
     let deletedCount = 0;
     let batches = 0;
 
@@ -178,6 +193,7 @@ export class AuditRepository {
           SELECT "id"
           FROM "audit_logs"
           WHERE "created_at" < ${input.cutoff.toISOString()}::timestamp
+            AND "entity_type" NOT IN (${Prisma.join(input.exemptEntityTypes)})
           LIMIT ${input.batchSize}
         )
       `;
@@ -199,6 +215,7 @@ export class AuditRepository {
   private async searchConditions(
     organizationId: string,
     search: string,
+    knowledgeVisibilities: KnowledgeVisibility[],
   ): Promise<Prisma.AuditLogWhereInput[]> {
     const match = insensitive(search);
     const scope = { organizationId };
@@ -231,7 +248,11 @@ export class AuditRepository {
         .findMany({ where: { ...scope, title: match }, select: { id: true }, take })
         .then(ids),
       this.prisma.knowledgeEntry
-        .findMany({ where: { ...scope, title: match }, select: { id: true }, take })
+        .findMany({
+          where: { ...scope, title: match, visibility: { in: knowledgeVisibilities } },
+          select: { id: true },
+          take,
+        })
         .then(ids),
       this.prisma.importantDate
         .findMany({ where: { ...scope, title: match }, select: { id: true }, take })

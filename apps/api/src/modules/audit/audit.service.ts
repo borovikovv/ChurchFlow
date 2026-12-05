@@ -1,8 +1,12 @@
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import type { Prisma } from '@churchflow/db';
 import { BUDGET_AUDIT_ENTITY_TYPE } from '@churchflow/shared';
-import type { AuditLogsPage, ListAuditLogsQuery } from '@churchflow/shared';
-import { AUDIT_RETENTION_BATCH_SIZE, AUDIT_RETENTION_MAX_BATCHES } from './audit-retention';
+import type { AuditLogsPage, KnowledgeVisibility, ListAuditLogsQuery } from '@churchflow/shared';
+import {
+  AUDIT_RETENTION_BATCH_SIZE,
+  AUDIT_RETENTION_EXEMPT_ENTITY_TYPES,
+  AUDIT_RETENTION_MAX_BATCHES,
+} from './audit-retention';
 import { AuditRepository } from './repositories/audit.repository';
 
 @Injectable()
@@ -30,8 +34,13 @@ export class AuditService {
       throw new ForbiddenException('Only organization owners can view budget audit logs');
     }
 
+    // Mirrors knowledge-access: only owners may read OWNER-only entries, titles included.
+    const knowledgeVisibilities: KnowledgeVisibility[] = canReadBudgetHistory
+      ? ['MEMBERS', 'ADMINS', 'OWNER']
+      : ['MEMBERS', 'ADMINS'];
     const logs = await this.auditRepository.listForOrganization({
       organizationId,
+      knowledgeVisibilities,
       limit: query.limit,
       ...(query.cursor ? { cursor: query.cursor } : {}),
       ...(query.entityType ? { entityType: query.entityType } : {}),
@@ -47,6 +56,7 @@ export class AuditService {
       items.flatMap((log) =>
         log.entityId ? [{ entityType: log.entityType, entityId: log.entityId }] : [],
       ),
+      knowledgeVisibilities,
     );
 
     return {
@@ -59,7 +69,9 @@ export class AuditService {
         entityId: log.entityId,
         entityLabel:
           (log.entityId ? labels.get(log.entityId) : undefined) ??
-          recordedEntityLabel(this.toJsonObject(log.metadata)),
+          (log.entityType === 'KnowledgeEntry'
+            ? null
+            : recordedEntityLabel(this.toJsonObject(log.metadata))),
         metadata: this.toJsonObject(log.metadata),
         createdAt: log.createdAt.toISOString(),
         actor: log.actor,
@@ -71,6 +83,7 @@ export class AuditService {
   async purgeExpiredLogs(cutoff: Date) {
     const purged = await this.auditRepository.purgeOlderThan({
       cutoff,
+      exemptEntityTypes: AUDIT_RETENTION_EXEMPT_ENTITY_TYPES,
       batchSize: AUDIT_RETENTION_BATCH_SIZE,
       maxBatches: AUDIT_RETENTION_MAX_BATCHES,
     });

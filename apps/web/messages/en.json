@@ -1533,7 +1533,7 @@
       "biblePassage": "Bible passage",
       "songs": "Songs"
     },
-    "auditRetentionNote": "Entries older than {years, plural, one {# year} other {# years}} are deleted automatically every night."
+    "auditRetentionNote": "Entries older than {years, plural, one {# year} other {# years}} are deleted automatically every night. Budget and billing history is always kept."
   },
   "pagination": {
     "firstPage": "First page",

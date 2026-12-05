@@ -1533,7 +1533,7 @@
       "biblePassage": "Біблійний уривок",
       "songs": "Пісні"
     },
-    "auditRetentionNote": "Записи, старші за {years, plural, one {# рік} few {# роки} many {# років} other {# року}}, видаляються автоматично щоночі."
+    "auditRetentionNote": "Записи, старші за {years, plural, one {# рік} few {# роки} many {# років} other {# року}}, видаляються автоматично щоночі. Історія бюджету й оплати зберігається завжди."
   },
   "pagination": {
     "firstPage": "Перша сторінка",

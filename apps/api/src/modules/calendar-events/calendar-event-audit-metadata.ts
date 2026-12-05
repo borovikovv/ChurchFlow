@@ -71,13 +71,16 @@ export function calendarEventAuditSnapshot(event: CalendarEventAuditSource): Sna
     snapshot['hasCommunion'] = String(event.serviceDetails.hasCommunion);
     snapshot['biblePassage'] = event.serviceDetails.biblePassage;
     snapshot['songs'] = event.serviceDetails.songs.map(({ title }) => title).join(', ') || null;
+    const namesByRole = new Map<string, (string | null)[]>();
     for (const participant of event.serviceDetails.participants) {
-      const key = `serviceRole.${participant.role}`;
       const name =
         participant.displayNameSnapshot ??
         participant.customName ??
         memberName(participant.membership);
-      snapshot[key] = joinNames([snapshot[key] ?? null, name]);
+      namesByRole.set(participant.role, [...(namesByRole.get(participant.role) ?? []), name]);
+    }
+    for (const [role, names] of namesByRole) {
+      snapshot[`serviceRole.${role}`] = joinNames(names);
     }
   }
 
@@ -125,6 +128,10 @@ function memberName(member: AuditMember): string | null {
 }
 
 function joinNames(names: (string | null)[]): string | null {
-  const present = names.filter((name): name is string => Boolean(name));
+  // Participants and assignees are re-created on every save and share one createdAt, so their
+  // read order is arbitrary; sorting keeps an unchanged list from reading as a change.
+  const present = names
+    .filter((name): name is string => Boolean(name))
+    .sort((a, b) => a.localeCompare(b));
   return present.length > 0 ? present.join(', ') : null;
 }
