@@ -190,6 +190,9 @@ export const AUDIT_ENTITY_TYPES = [
   'WebsiteSection',
 ] as const;
 
+// Activity log entries older than this are deleted every night.
+export const AUDIT_LOG_RETENTION_YEARS = 2;
+
 export const PRAYER_REQUEST_TABS = ['active', 'archived'] as const;
 
 export const DEFAULT_PRAYER_REQUEST_PAGE_SIZE = 10;
