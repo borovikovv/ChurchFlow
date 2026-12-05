@@ -885,6 +885,12 @@ export const grantBillingExemptionSchema = z.object({
 export const listAuditLogsQuerySchema = z.object({
   cursor: uuidSchema.optional(),
   entityType: z.enum(AUDIT_ENTITY_TYPES).optional(),
+  // Matches the name of the record the entry is about (event title, member name, ...) or the
+  // name or email of the person who made the change. Blank input means no search.
+  search: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().trim().max(100).optional(),
+  ),
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
@@ -902,6 +908,9 @@ export const auditLogListItemSchema = z.object({
   action: z.string(),
   entityType: z.string(),
   entityId: uuidSchema.nullable(),
+  // A readable name for the record (event title, member name, ...), resolved when the log is read
+  // and falling back to the name recorded in the entry when the record is gone.
+  entityLabel: z.string().nullable(),
   metadata: z.record(z.unknown()),
   createdAt: z.string().datetime({ offset: true }),
   actor: auditLogActorSchema.nullable(),

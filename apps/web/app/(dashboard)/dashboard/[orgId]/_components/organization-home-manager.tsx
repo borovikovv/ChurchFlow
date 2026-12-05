@@ -2,20 +2,21 @@
 
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import type { AuditLogListItem, SubscriptionSummary } from '@churchflow/shared';
+import type { SubscriptionSummary } from '@churchflow/shared';
 import { StatusBadge } from '@/components/ui/status-badge';
-import type { HomeOrganization, OrganizationRole } from '../types';
+import type { HomeAuditState, HomeOrganization, HomeTab, OrganizationRole } from '../types';
 import { AuditLogsSection } from './audit-logs-section';
 import { BillingSection } from './billing-section';
 import { EditOrganizationDialog } from './edit-organization-dialog';
+import { OrganizationHomeTabs } from './organization-home-tabs';
 import { OrganizationLogo } from './organization-logo';
 
 interface OrganizationHomeManagerProps {
   organization: HomeOrganization;
   organizationRole: OrganizationRole | null;
   canManageBilling: boolean;
-  auditLogs: AuditLogListItem[] | undefined;
-  auditNextCursor: string | null;
+  activeTab: HomeTab;
+  audit: HomeAuditState;
   subscription: SubscriptionSummary | null;
   subscriptionError: string | null;
 }
@@ -24,8 +25,8 @@ export function OrganizationHomeManager({
   organization,
   organizationRole,
   canManageBilling,
-  auditLogs,
-  auditNextCursor,
+  activeTab,
+  audit,
   subscription,
   subscriptionError,
 }: OrganizationHomeManagerProps) {
@@ -52,29 +53,34 @@ export function OrganizationHomeManager({
             />
           ) : null}
         </div>
-        <dl className="details">
-          <dt>{t('name')}</dt>
-          <dd>{currentOrganization.name}</dd>
-          <dt>{t('slug')}</dt>
-          <dd>{currentOrganization.slug}</dd>
-          <dt>{t('status')}</dt>
-          <dd>
-            <StatusBadge status={currentOrganization.status} />
-          </dd>
-          <dt>{t('organizationDescription')}</dt>
-          <dd>{currentOrganization.description ?? t('noDescription')}</dd>
-          {organizationRole ? (
-            <>
-              <dt>{t('yourRole')}</dt>
-              <dd>
-                <StatusBadge status={organizationRole} />
-              </dd>
-            </>
-          ) : null}
-        </dl>
+        {canManage ? (
+          <OrganizationHomeTabs activeTab={activeTab} organizationId={currentOrganization.id} />
+        ) : null}
+        {activeTab === 'overview' ? (
+          <dl className="details">
+            <dt>{t('name')}</dt>
+            <dd>{currentOrganization.name}</dd>
+            <dt>{t('slug')}</dt>
+            <dd>{currentOrganization.slug}</dd>
+            <dt>{t('status')}</dt>
+            <dd>
+              <StatusBadge status={currentOrganization.status} />
+            </dd>
+            <dt>{t('organizationDescription')}</dt>
+            <dd>{currentOrganization.description ?? t('noDescription')}</dd>
+            {organizationRole ? (
+              <>
+                <dt>{t('yourRole')}</dt>
+                <dd>
+                  <StatusBadge status={organizationRole} />
+                </dd>
+              </>
+            ) : null}
+          </dl>
+        ) : null}
       </div>
 
-      {canManageBilling ? (
+      {canManageBilling && activeTab === 'overview' ? (
         <BillingSection
           loadError={subscriptionError}
           organizationId={currentOrganization.id}
@@ -82,12 +88,14 @@ export function OrganizationHomeManager({
         />
       ) : null}
 
-      {canManage ? (
+      {canManage && activeTab === 'activity' ? (
         <AuditLogsSection
           organizationId={currentOrganization.id}
           canReadBudgetHistory={organizationRole === 'OWNER'}
-          initialItems={auditLogs}
-          initialNextCursor={auditNextCursor}
+          entityType={audit.entityType}
+          search={audit.search}
+          initialItems={audit.items}
+          initialNextCursor={audit.nextCursor}
         />
       ) : null}
     </div>

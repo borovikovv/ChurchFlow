@@ -15,6 +15,7 @@ function auditService(role) {
       queries.push(input);
       return [];
     },
+    findEntityLabels: async () => new Map(),
   };
 
   return { service: new AuditService(repository), queries };
@@ -66,6 +67,7 @@ test('the next cursor is the last row kept, so the repository skip drops nothing
   const repository = {
     findOrganizationManager: async () => ({ id: 'membership', role: 'OWNER' }),
     listForOrganization: async (input) => rows.slice(0, input.limit + 1),
+    findEntityLabels: async () => new Map(),
   };
 
   const page = await new AuditService(repository).listForOrganization(
@@ -147,3 +149,53 @@ for (const { role, entityType, expectedWhere } of [
     assert.deepEqual(queries[0].where, expectedWhere);
   });
 }
+
+test('a search is passed to the repository together with the visibility constraints', async () => {
+  const { service, queries } = auditService('ADMIN');
+
+  await list(service, { search: 'Christmas' });
+
+  assert.equal(queries[0].search, 'Christmas');
+  assert.deepEqual(queries[0].excludedEntityTypes, [BUDGET_AUDIT_ENTITY_TYPE]);
+});
+
+test('entries name their record, falling back to the name they recorded', async () => {
+  const row = (id, entityId, metadata) => ({
+    id,
+    organizationId: ORGANIZATION_ID,
+    actorUserId: ACTOR_USER_ID,
+    action: 'UPDATE_CALENDAR_EVENT',
+    entityType: 'CalendarEvent',
+    entityId,
+    metadata,
+    createdAt: new Date(0),
+    actor: null,
+  });
+  const repository = {
+    findOrganizationManager: async () => ({ id: 'membership', role: 'OWNER' }),
+    listForOrganization: async () => [
+      row('log-1', 'event-1', { title: 'Old title' }),
+      row('log-2', 'event-gone', { title: 'Deleted event' }),
+      row('log-3', null, {}),
+    ],
+    findEntityLabels: async (organizationId, entities) => {
+      assert.equal(organizationId, ORGANIZATION_ID);
+      assert.deepEqual(
+        entities.map((entity) => entity.entityId),
+        ['event-1', 'event-gone'],
+      );
+      return new Map([['event-1', 'Current title']]);
+    },
+  };
+
+  const page = await new AuditService(repository).listForOrganization(
+    ORGANIZATION_ID,
+    ACTOR_USER_ID,
+    { limit: 10 },
+  );
+
+  assert.deepEqual(
+    page.items.map((item) => item.entityLabel),
+    ['Current title', 'Deleted event', null],
+  );
+});

@@ -6,5 +6,6 @@ export class ListAuditLogsQueryDto implements ListAuditLogsQuery {
 
   cursor?: string;
   entityType?: ListAuditLogsQuery['entityType'];
+  search?: string;
   limit!: number;
 }
