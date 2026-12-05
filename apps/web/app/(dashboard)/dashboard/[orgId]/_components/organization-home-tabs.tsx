@@ -3,8 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { Tabs } from '@/components/ui/tabs';
 import { organizationHomeRoute } from '@/features/organizations/routes';
-import type { HomeTab } from '../types';
-import { ACTIVITY_TAB } from './audit-logs-section';
+import { ACTIVITY_TAB, type HomeTab } from '../types';
 
 export function OrganizationHomeTabs({
   activeTab,

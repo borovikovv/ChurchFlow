@@ -17,6 +17,7 @@ import { FormSelect } from '@/components/forms/form-select';
 import { QuerySearchInput } from '@/components/forms/query-search-input';
 import { queryHref } from '@/lib/query-href';
 import { loadAuditLogsAction } from '../actions';
+import { ACTIVITY_TAB } from '../types';
 import { AuditLogDetails, useAuditFieldLabel } from './audit-log-details';
 import {
   AUDIT_ACTION_KEYS,
@@ -31,8 +32,6 @@ import {
 } from './audit-log-formatting';
 
 const ALL_ENTITY_TYPES = 'ALL';
-
-export const ACTIVITY_TAB = 'activity';
 
 export function AuditLogsSection({
   organizationId,

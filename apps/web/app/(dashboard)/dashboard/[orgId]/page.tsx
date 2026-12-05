@@ -7,9 +7,8 @@ import {
 } from '@/features/organizations/server/access';
 import { listAuditLogsQuerySchema, type SubscriptionSummary } from '@churchflow/shared';
 import { loadAuditLogsAction } from './actions';
-import { ACTIVITY_TAB } from './_components/audit-logs-section';
 import { OrganizationHomeManager } from './_components/organization-home-manager';
-import type { OrganizationHomeApiResponse } from './types';
+import { ACTIVITY_TAB, type OrganizationHomeApiResponse } from './types';
 
 export default async function OrganizationDashboardPage({
   params,
